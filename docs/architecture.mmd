@@ -1,0 +1,14 @@
+flowchart LR
+  A[Login logs<br/>CSV / LANL auth] --> B[Ingest and validate<br/>bad rows, duplicates]
+  B --> C[4 detection rules<br/>failed burst, shared device,<br/>lateral movement, off-hours]
+  B --> D[Isolation Forest<br/>supporting signal +10]
+  C --> E[Incidents<br/>merged within 6h]
+  D --> E
+  E --> F[Risk score /100<br/>MITRE ATT&CK mapping<br/>explanation]
+  B --> G[(Neo4j graph<br/>User - LOGGED_IN - Computer)]
+  F --> H[FastAPI]
+  G --> H
+  F --> I[(PostgreSQL views)]
+  I --> J[Excel report]
+  H --> J
+  H --> K[Dashboard<br/>overview, incidents, graph,<br/>logs, hunting, upload]

@@ -1,0 +1,23 @@
+# One command:  docker compose -f docker-compose.app.yml up --build
+# Then open http://localhost:8000/dashboard/
+services:
+  sentinalgraph:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - sentinal_data:/app/data      # uploads and demo data survive restarts
+      - sentinal_out:/app/outputs
+      - ./inbox:/app/inbox            # drop log files here (Windows folder: .\inbox)
+    environment:
+      SENTINEL_INBOX: /app/inbox
+      SENTINEL_WATCH_SECONDS: "20"   # 0 switches automatic runs off
+      # sign-in: set the passwords in a file called .env next to this one (see .env.example). No password = no sign-in.
+      SENTINEL_ADMIN_USER: ${SENTINEL_ADMIN_USER:-admin}
+      SENTINEL_ADMIN_PASSWORD: ${SENTINEL_ADMIN_PASSWORD:-}
+      SENTINEL_VIEWER_USER: ${SENTINEL_VIEWER_USER:-viewer}
+      SENTINEL_VIEWER_PASSWORD: ${SENTINEL_VIEWER_PASSWORD:-}
+      SENTINEL_SECRET: ${SENTINEL_SECRET:-}
+volumes:
+  sentinal_data:
+  sentinal_out:

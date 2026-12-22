@@ -1,0 +1,12 @@
+pandas
+numpy
+scikit-learn
+matplotlib
+fastapi
+uvicorn
+httpx
+openpyxl
+pytest
+psycopg2-binary
+neo4j
+reportlab

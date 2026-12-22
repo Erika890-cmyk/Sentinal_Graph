@@ -1,0 +1,1421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel Graph Dashboard</title>
+<style>
+  :root {
+    --bg: #f3f2f1; --panel: #ffffff; --panel2: #faf9f8; --line: #edebe9; --text: #323130; --muted: #605e5c;
+    --accent: #0078d4; --accent-bg: #deecf9; --high: #d13438; --high-bg: #fde7e9; --med: #ca5010; --med-bg: #fff4ce;
+    --low: #107c10; --low-bg: #dff6dd; --user: #0078d4; --pc: #8a8886; --grid: #edebe9; --shadow: 0 1.6px 3.6px rgba(0,0,0,.13), 0 0.3px 0.9px rgba(0,0,0,.11);
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d1117; --panel: #161b22; --panel2: #1c232d; --line: #2a3340; --text: #e6edf3; --muted: #8b98a8;
+    --accent: #58a6ff; --accent-bg: #1a2a40; --high: #f85149; --high-bg: #3a1d1f; --med: #e3a008; --med-bg: #3a2f12;
+    --low: #3fb950; --low-bg: #16301f; --user: #58a6ff; --pc: #8b98a8; --grid: #232c38; --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  a { color: var(--accent); }
+  .app { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+  aside .sidein { flex: 1; }
+  .sidein { min-height: 100%; padding: 16px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .logo { background: #fff; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; border: 1px solid var(--line); }
+  .logo img { width: 100%; display: block; }
+  nav a { display: block; padding: 8px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; cursor: pointer; font-weight: 500; }
+  nav a:hover { background: var(--panel2); color: var(--text); }
+  nav a.on { background: var(--accent-bg); color: var(--accent); }
+  nav a.off { opacity: .45; cursor: not-allowed; }
+  nav .badge { float: right; background: var(--high); color: #fff; border-radius: 999px; font-size: 11px; padding: 0 7px; line-height: 18px; }
+  .spacer { flex: 1; }
+  .side-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--low-bg); color: var(--low); font-size: 13px; }
+  .side-card b { display: block; } .side-card span { color: var(--muted); }
+  .me { display: flex; gap: 10px; align-items: center; padding: 10px 4px 0; border-top: 1px solid var(--line); margin-top: 6px; }
+  .me .av { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; }
+  .me small { color: var(--muted); display: block; }
+  main { padding: 16px 20px 28px; min-width: 0; }
+  .topbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .topbar input[type=search] { flex: 1 1 260px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; color: var(--text); font: inherit; }
+  .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; color: var(--muted); }
+  .bell { position: relative; cursor: pointer; }
+  .bell i { position: absolute; top: -7px; right: -7px; background: var(--high); color: #fff; font-style: normal; font-size: 11px; border-radius: 999px; padding: 0 6px; line-height: 17px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+  .seg button { border: 0; background: none; padding: 9px 12px; color: var(--muted); font: inherit; cursor: pointer; }
+  .seg button.on { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 14px 16px; min-width: 0; }
+  .panel h2 { margin: 0 0 8px; font-size: 16px; }
+  .panel h2 .sub { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 8px; }
+  .banner { display: flex; align-items: center; gap: 14px; background: var(--high-bg); border: 1px solid var(--high); border-radius: 12px; padding: 14px 18px; margin-bottom: 12px; }
+  .banner .tag { display: inline-block; background: var(--high); color: #fff; font-size: 11px; font-weight: 700; border-radius: 4px; padding: 1px 7px; letter-spacing: .4px; }
+  .banner h3 { margin: 6px 0 6px; font-size: 17px; font-weight: 600; line-height: 1.3; } .banner p { margin: 0; color: var(--muted); } .banner .go { margin-left: 8px; flex: none; }
+  .banner { border-left: 4px solid var(--high); background: var(--panel); border-top: 1px solid var(--line); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); box-shadow: var(--shadow); gap: 20px; }
+  .banner .tag { font-size: 10.5px; letter-spacing: .8px; border-radius: 2px; } .bn-main { flex: 1; min-width: 0; }
+  .bn-meta { display: flex; gap: 22px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); } .bn-meta b { color: var(--text); font-weight: 600; margin-left: 4px; }
+  .bn-risk { text-align: center; border-left: 1px solid var(--line); padding-left: 20px; } .bn-risk b { display: block; font-size: 30px; line-height: 1; color: var(--high); font-weight: 600; } .bn-risk small { font-size: 11px; color: var(--muted); }
+  .banner button.btn { white-space: nowrap; padding: 8px 18px; }
+  button.btn { background: var(--high); color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.btn.ghost { background: none; color: var(--accent); border: 1px solid var(--accent); width: 100%; margin-top: 10px; }
+  button.btn.small { background: var(--panel); color: var(--text); border: 1px solid var(--line); padding: 7px 12px; font-weight: 500; }
+  .pipe { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .pipe .step { display: flex; gap: 10px; align-items: center; } .pipe .tick { width: 26px; height: 26px; border-radius: 50%; background: var(--low-bg); color: var(--low); display: grid; place-items: center; font-weight: 700; }
+  .pipe .arrow { color: var(--muted); flex: 1; text-align: center; min-width: 20px; } .pipe small { color: var(--muted); display: block; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 9px; border-radius: 6px; }
+  .pill.High { background: var(--high-bg); color: var(--high); } .pill.Medium { background: var(--med-bg); color: var(--med); } .pill.Low { background: var(--low-bg); color: var(--low); }
+  .pill.ok { background: var(--low-bg); color: var(--low); } .pill.grey { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+  .kpi { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .kpi .l { color: var(--muted); font-size: 13px; } .kpi .n { font-size: 28px; font-weight: 650; line-height: 1.15; } .kpi .note { color: var(--muted); font-size: 12px; }
+  .grid2 { display: grid; grid-template-columns: 1.7fr 1fr; gap: 12px; margin-bottom: 12px; align-items: start; }
+  .grid2b { display: grid; grid-template-columns: 1fr 1.9fr; gap: 12px; margin-bottom: 12px; align-items: start; }
+  .grid2c { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; align-items: start; }
+  .graphbox { display: grid; grid-template-columns: 1fr 230px; gap: 12px; }
+  #graphwrap { position: relative; }
+  #graph { height: 340px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; }
+  #graphMsg { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; text-align: center; padding: 0 20px; }
+  .zoom { position: absolute; top: 8px; left: 8px; z-index: 5; display: flex; flex-direction: column; gap: 6px; }
+  .zoom button { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; font-size: 16px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .side h3 { margin: 0 0 8px; font-size: 15px; display: flex; justify-content: space-between; gap: 6px; }
+  .kv { display: flex; justify-content: space-between; padding: 4px 0; color: var(--muted); } .kv b { color: var(--text); font-weight: 500; }
+  .meter { height: 7px; background: var(--grid); border-radius: 4px; overflow: hidden; margin: 2px 0 8px; } .meter i { display: block; height: 100%; }
+  .why .score { float: right; text-align: right; font-size: 34px; font-weight: 700; line-height: 1; } .why .score small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .why .summary { background: var(--panel2); border-radius: 8px; padding: 10px 12px; margin: 8px 0 12px; clear: both; }
+  .sig { margin-bottom: 10px; } .sig .top { display: flex; justify-content: space-between; font-weight: 600; } .sig .ev { color: var(--muted); font-size: 12.5px; }
+  .foot { color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; } th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12.5px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; } tr:last-child td { border-bottom: 0; }
+  td.mono, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: var(--panel2); } tr.sel td { background: var(--accent-bg); }
+  .scroll { max-height: 330px; overflow: auto; }
+  .tagc { display: inline-block; font-size: 12px; padding: 0 8px; border-radius: 5px; margin-right: 4px; }
+  .tagc.fail { background: var(--high-bg); color: var(--high); } .tagc.warn { background: var(--med-bg); color: var(--med); } .tagc.norm { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); }
+  .risky .r { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); cursor: pointer; } .risky .r:last-child { border: 0; }
+  .risky .dot { width: 9px; height: 9px; border-radius: 50%; } .risky .nm { flex: 1; font-weight: 600; } .risky .bar { width: 120px; height: 6px; background: var(--grid); border-radius: 3px; overflow: hidden; } .risky .bar i { display: block; height: 100%; }
+  .feed .f { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); cursor: pointer; } .feed .f:last-child { border: 0; } .feed .f span.t { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .feed .dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; flex: none; }
+  .mitre .m { display: grid; grid-template-columns: 210px 1fr 40px; gap: 10px; align-items: center; padding: 6px 0; } .mitre .bar { height: 10px; background: var(--grid); border-radius: 5px; overflow: hidden; } .mitre .bar i { display: block; height: 100%; background: var(--accent); }
+  select.st { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font: inherit; font-size: 12.5px; }
+  .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin: 4px 0 14px; }
+  .page-head h1 { margin: 2px 0 2px; font-size: 26px; } .crumb { color: var(--muted); font-size: 12.5px; } .crumb a { color: var(--accent); cursor: pointer; }
+  .steps5 { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; } .steps5 .s { display: flex; gap: 8px; align-items: center; white-space: nowrap; } .steps5 .ln { flex: 1; height: 2px; background: var(--line); } .steps5 .ln.done { background: #7bc88f; }
+  .steps5 .c { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; background: var(--grid); color: var(--muted); } .steps5 .c.ok { background: #dcf3e2; color: #167a35; } .steps5 .c.run { background: var(--accent-bg); color: var(--accent); }
+  .steps5 small { display: block; color: var(--muted); font-size: 11.5px; }
+  .two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; margin-bottom: 12px; align-items: start; }
+  .ring { width: 92px; height: 92px; flex: none; }
+  .vstat { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; } .vstat div { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; } .vstat small { display: block; color: var(--muted); font-size: 12px; } .vstat b { font-size: 20px; }
+  table.t { width: 100%; border-collapse: collapse; } table.t th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12.5px; padding: 8px 6px; border-bottom: 1px solid var(--line); } table.t td { padding: 9px 6px; border-bottom: 1px solid var(--line); font-size: 13.5px; } table.t tr:last-child td { border: 0; }
+  code, .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; } .tag.g { background: #dcf3e2; color: #167a35; } .tag.y { background: #fff1c2; color: #8a6400; } .tag.r { background: #fde0e3; color: #b3202f; } .tag.b { background: var(--accent-bg); color: var(--accent); }
+  .logrow { display: flex; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); } .logrow:last-child { border: 0; } .logrow .tm { color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; width: 56px; flex: none; }
+  .row2 { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  select.sel, a.btn.small { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
+  .ihead h1 { font-size: 22px; margin: 4px 0 8px; line-height: 1.3; } .ihead .tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .ihead .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .inote { background: var(--accent-bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 12px; } .tiles .panel small { color: var(--muted); display: block; } .tiles .panel b { font-size: 24px; } .tiles .panel span { color: var(--muted); font-size: 12px; display: block; }
+  .chk { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); } .chk:last-of-type { border: 0; }
+  .tl { display: flex; gap: 12px; padding: 8px 0; } .tl .dt { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex: none; }
+  .path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; }
+  .pn { border: 2px solid var(--line); border-radius: 10px; padding: 7px 10px; background: var(--panel2); text-align: center; min-width: 74px; } .pn.bad { border-color: var(--high); background: #fde8ea; } .pn.me { border-color: var(--accent); background: var(--accent-bg); } .pn small { display: block; color: var(--muted); font-size: 11px; } .arr { color: var(--muted); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; } .chip2 { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 999px; padding: 6px 14px; font: inherit; cursor: pointer; } .chip2.on { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+  pre.cy { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0; flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; white-space: pre-wrap; }
+  #ggraph { height: 520px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; }
+  .gside .kv { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; } .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+  tr.pick { cursor: pointer; } tr.pick:hover td { background: var(--panel2); }
+  /* ---- portal look: flat blade navigation, blue command bar, square cards ---- */
+  .azbar { position: sticky; top: 0; z-index: 20; height: 44px; background: #0078d4; color: #fff; display: flex; align-items: center; gap: 14px; padding: 0 16px; }
+  .azbar .brand { font-weight: 600; font-size: 15px; white-space: nowrap; }
+  .azbar .topbar { flex: 1; margin: 0; flex-wrap: nowrap; justify-content: flex-end; }
+  .azbar .topbar input[type=search] { flex: 1 1 auto; max-width: 560px; margin-right: auto; margin-left: 24px; background: rgba(255,255,255,.92); border: 0; border-radius: 2px; padding: 6px 10px; color: #323130; }
+  .azbar .chip { background: transparent; border: 0; color: #fff; padding: 6px 8px; } .azbar .bell i { border: 2px solid #0078d4; }
+  .azbar a.btn.small { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.6); border-radius: 2px; padding: 5px 10px; }
+  .azbar .seg { background: rgba(0,0,0,.18); border: 0; border-radius: 2px; } .azbar .seg button { color: #fff; padding: 6px 10px; } .azbar .seg button.on { background: rgba(255,255,255,.95); color: #0078d4; }
+  .azbar .ico { color: #fff; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 2px; text-decoration: none; position: relative; cursor: pointer; flex: none; }
+  .azbar .ico:hover { background: rgba(255,255,255,.16); } .azbar .ico.bell i { top: -3px; right: -7px; }
+  .azbar .who { text-align: right; line-height: 1.15; white-space: nowrap; } .azbar .who b { display: block; font-size: 13px; font-weight: 600; } .azbar .who small { font-size: 10px; letter-spacing: .6px; opacity: .85; }
+  .azbar .av2 { width: 30px; height: 30px; border-radius: 50%; background: #004578; display: grid; place-items: center; font-weight: 600; font-size: 12px; flex: none; }
+  .app { min-height: calc(100vh - 44px); }
+  aside { border-right: 1px solid var(--line); } .sidein { padding: 12px 0; gap: 0; }
+  .logo { margin: 0 12px 10px; border-radius: 2px; }
+  .navsearch { padding: 0 12px 6px; } .navsearch input { width: 100%; border: 1px solid var(--line); border-radius: 2px; padding: 5px 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px; }
+  .navh { text-transform: uppercase; letter-spacing: .5px; font-size: 11px; color: var(--muted); padding: 12px 16px 4px; border-top: 1px solid var(--line); margin-top: 8px; }
+  nav a { border-radius: 0; border-left: 3px solid transparent; padding: 7px 14px 7px 13px; }
+  nav a.on { background: var(--accent-bg); color: var(--text); border-left-color: var(--accent); font-weight: 600; }
+  .side-card, .me { margin-left: 12px; margin-right: 12px; } .side-card { border-radius: 2px; }
+  .panel { border: 0; border-radius: 2px; } .panel h2 { font-size: 15px; font-weight: 600; }
+  .banner { border-radius: 2px; } button.btn, button.btn.small, a.btn.small, select.sel, select.st, .seg, .chip2, .drop, #graph, #ggraph, pre.cy, .note, .inote { border-radius: 2px; }
+  .ptitle { margin: 2px 0 12px; font-size: 22px; font-weight: 600; } .ptitle span { color: var(--muted); font-weight: 400; }
+  .cmd { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; color: var(--muted); } .cmd button { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; padding: 4px 8px; }
+  .band { display: flex; align-items: stretch; gap: 0; margin-bottom: 12px; flex-wrap: wrap; }
+  .stat { display: flex; align-items: center; gap: 12px; padding: 4px 28px 4px 4px; } .stat svg { width: 34px; height: 34px; flex: none; }
+  .dl { font-size: 14px; font-weight: 600; margin-left: 4px; }
+  .stat b { display: block; font-size: 28px; font-weight: 600; line-height: 1.1; } .stat small { color: var(--muted); letter-spacing: .4px; text-transform: uppercase; font-size: 11.5px; }
+  .statusbar { flex: 1; min-width: 260px; border-left: 1px solid var(--line); padding-left: 24px; margin-left: 4px; }
+  .statusbar .ttl { font-size: 11.5px; letter-spacing: .4px; color: var(--muted); text-transform: uppercase; margin-bottom: 8px; font-weight: 600; }
+  .sbar { display: flex; height: 8px; gap: 2px; margin-bottom: 8px; background: var(--grid); } .sbar i { display: block; height: 100%; }
+  .slg { display: flex; gap: 16px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); text-transform: uppercase; } .slg span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; background: var(--c); }
+  .feed .f, .risky .r { border-bottom: 1px solid var(--line); } .feed .f { align-items: center; border-left: 4px solid var(--c, var(--line)); padding: 8px 10px; margin-bottom: 2px; }
+  .feed .f .dot { display: none; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: -4px 0 12px; } .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; font: inherit; color: var(--muted); cursor: pointer; } .tabs button.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .lg-n { color: var(--text); font-weight: 600; }
+  .mx { display: grid; grid-template-columns: repeat(8, minmax(118px, 1fr)); gap: 8px; overflow-x: auto; padding-bottom: 8px; }
+  .mx .tac { font-weight: 600; font-size: 12px; padding: 6px 4px; border-bottom: 2px solid var(--accent); margin-bottom: 6px; } .mx .tac small { display: block; font-weight: 400; color: var(--muted); }
+  .tq { display: flex; align-items: flex-start; gap: 6px; width: 100%; text-align: left; font: inherit; font-size: 12px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 3px; padding: 6px; margin-bottom: 6px; cursor: default; }
+  .tq .c { font-weight: 700; min-width: 14px; color: var(--muted); } .tq.hit { background: rgba(0,120,212,.14); border-color: var(--accent); cursor: pointer; } .tq.hit .c { color: var(--accent); } .tq.sel { outline: 2px solid var(--accent); }
+  .cell { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 3px; background: var(--panel); margin-bottom: 12px; }
+  .cell.note { border-left-color: var(--muted); } .cell .ch { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); } .cell .ch b { color: var(--text); }
+  .cell .cb { padding: 12px; } .cell textarea { width: 100%; min-height: 70px; font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 3px; padding: 8px; box-sizing: border-box; }
+  .cell .out { border-top: 1px dashed var(--line); padding: 8px 12px 12px; max-height: 320px; overflow: auto; }
+  #signin { position: fixed; inset: 0; z-index: 1000; display: flex; background: #fff; } #signin[hidden] { display: none !important; }
+  .si-left { flex: 1.2; display: flex; flex-direction: column; justify-content: center; padding: 0 7vw; } .si-left h1 { font-size: clamp(32px, 4vw, 56px); line-height: 1.1; margin: 40px 0 24px; max-width: 640px; color: #1b1b1b; } .si-left p { font-size: 18px; color: #555; max-width: 560px; line-height: 1.6; margin: 0; }
+  .si-right { flex: 1; background: #f5f5f5; display: grid; place-items: center; padding: 24px; }
+  .si-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 16px; padding: 40px; width: min(420px, 100%); box-sizing: border-box; } .si-card h2 { margin: 0 0 4px; font-size: 28px; } .si-card p { margin: 0 0 20px; }
+  .si-card label { display: block; font-weight: 600; margin: 14px 0 6px; font-size: 14px; } .si-card input { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #c8c8c8; border-radius: 8px; background: #f5f5f5; font: inherit; }
+  .si-card button { width: 100%; margin-top: 22px; padding: 13px; background: #0f6cbd; color: #fff; border: 0; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; } .si-card button:disabled { opacity: .6; cursor: wait; }
+  .si-card small { display: block; text-align: center; margin-top: 16px; color: #666; } .si-err { margin-top: 14px; color: #a4262c; background: #fde7e9; padding: 8px 12px; border-radius: 6px; font-size: 14px; }
+  @media (max-width: 800px) { .si-left { display: none; } }
+  body.viewer #drop, body.viewer #go, body.viewer select.st, body.viewer #pickSample { pointer-events: none; opacity: .45; }
+  .azbar .who a { color: #fff; font-size: 11px; cursor: pointer; text-decoration: underline; margin-left: 8px; font-weight: 400; }
+  .tstrip { display: flex; gap: 4px; flex-wrap: wrap; } .tstrip button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 6px 12px; cursor: pointer; text-align: center; font: inherit; color: var(--text); } .tstrip button b { display: block; font-size: 20px; } .tstrip button small { color: var(--muted); font-size: 11px; } .tstrip button.on { border-bottom-color: var(--accent); } .tstrip button:hover { background: var(--accent-bg); }
+  /* professional polish: data collection page */
+  #page-logs .page-head { align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+  #page-logs .page-head h1 { font-size: 24px; font-weight: 600; } #page-logs .page-head .muted { max-width: 720px; }
+  #page-logs .page-head a.btn.small { background: var(--accent); color: #fff; border-color: var(--accent); padding: 7px 16px; flex: none; font-weight: 600; }
+  #page-logs .panel { border: 1px solid var(--line); box-shadow: none; } #page-logs .panel h2 { font-size: 14.5px; font-weight: 600; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+  #page-logs .panel h2 .sub { display: block; font-weight: 400; margin-top: 3px; font-size: 12.5px; }
+  #page-logs .two { align-items: stretch; } #page-logs .two > .panel { height: 100%; box-sizing: border-box; }
+  #page-logs .steps5 { padding: 16px 22px; } #page-logs .steps5 .ln { background: var(--line); height: 2px; } #page-logs .steps5 .s b, #page-logs .steps5 .s { font-weight: 600; font-size: 13.5px; }
+  #page-logs .drop { border: 1.5px dashed #9bb7d4; background: var(--accent-bg); border-radius: 4px; padding: 26px 18px; } #page-logs .drop svg { width: 34px; height: 34px; stroke: var(--accent); fill: none; stroke-width: 1.6; margin-bottom: 6px; }
+  #page-logs .drop:hover, #page-logs .drop:focus { border-color: var(--accent); outline: none; }
+  #page-logs table.t th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 600; background: var(--panel2); } #page-logs table.t td { padding: 9px 10px; }
+  #page-logs code { background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; padding: 1px 6px; font-size: 12px; }
+  #page-logs .row2 { gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  #page-logs #vrep .tile, #page-logs #vrep > div > div { border-radius: 3px; }
+  [hidden] { display: none !important; }
+  #go { background: var(--accent); } #go:disabled { opacity: 0.45; cursor: not-allowed; }
+  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 22px; text-align: center; color: var(--muted); cursor: pointer; background: var(--panel2); }
+  .drop.over { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
+  .drop b { color: var(--text); }
+  .upgrid { display: grid; grid-template-columns: 1fr 1.3fr; gap: 14px; align-items: start; }
+  .stepline { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); } .stepline:last-child { border: 0; }
+  .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: sp 0.8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .err { color: var(--high); padding: 10px; } .muted { color: var(--muted); } .empty { color: var(--muted); padding: 18px; text-align: center; }
+  .donutwrap { display: flex; align-items: center; gap: 22px; justify-content: center; padding: 6px 0; }
+  .donutwrap .lg div { display: flex; gap: 10px; align-items: center; padding: 3px 0; } .donutwrap .lg i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; } .donutwrap .lg b { margin-left: auto; padding-left: 18px; }
+  svg text { fill: var(--muted); font-size: 11px; }
+  @media (max-width: 1100px) { .tiles { grid-template-columns: repeat(2, 1fr); } .two { grid-template-columns: 1fr; } .upgrid { grid-template-columns: 1fr; } .grid2, .grid2b, .grid2c { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, 1fr); } .graphbox { grid-template-columns: 1fr; } }
+  @media (max-width: 820px) { .app { grid-template-columns: 1fr; } aside .sidein { min-height: 0; flex-direction: row; flex-wrap: wrap; align-items: center; } .logo { width: 180px; margin: 0; } .spacer, .side-card, .me { display: none; } }
+</style>
+</head>
+<body>
+<div id="signin" hidden><div class="si-left"><svg width="100" height="100" viewBox="0 0 100 100" fill="none" aria-hidden="true"><circle cx="50" cy="50" r="46" stroke="#0f6cbd" stroke-width="5"/><circle cx="50" cy="28" r="7" fill="#0f6cbd"/><circle cx="31" cy="64" r="7" fill="#0f6cbd"/><circle cx="68" cy="64" r="7" fill="#0f6cbd"/><path d="M50 28 31 64h37Z" stroke="#0f6cbd" stroke-width="4" stroke-linejoin="round"/></svg>
+  <h1>Uncover the relationships behind every login.</h1><p>Sentinel Graph organizes authentication logs into a visual graph, highlights anomalous accounts, and clarifies the reasoning behind each flag.</p></div>
+  <div class="si-right"><form class="si-card" id="siForm" autocomplete="on"><h2>Sign in</h2><p class="muted">Use your administrator or viewer account.</p>
+    <label for="siUser">Username</label><input id="siUser" name="username" autocomplete="username" required>
+    <label for="siPass">Password</label><input id="siPass" name="password" type="password" autocomplete="current-password" required>
+    <div id="siErr" class="si-err" role="alert" hidden></div><button type="submit" id="siGo">Sign in</button>
+    <small>Roles: Admin can upload and change status. Viewer is read-only.</small></form></div></div>
+<header class="azbar">
+  <div class="topbar">
+    <input type="search" id="q" placeholder="Search users, computers, incidents..." aria-label="Search">
+    <span id="range" hidden></span><span hidden><button id="tLight"></button><button id="tDark"></button></span>
+    <a class="ico mono" href="#notebooks" title="Notebooks" style="font-weight:700;font-size:14px">&gt;_</a>
+    <span class="ico bell" id="bell" title="High-risk incidents"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><i id="bellN">0</i></span>
+    <a class="ico" href="#workspace" title="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
+    <a class="ico" href="#start" title="Help and getting started"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></a>
+    <a class="btn small" href="/export/excel" style="text-decoration:none">Export Excel</a>
+    <div class="who"><b id="whoName">Erika Binu</b><small><span id="whoRole">Researcher</span><a id="signOut" hidden>Sign out</a></small></div>
+    <div class="av2" title="Erika Binu" id="whoAv">EB</div>
+  </div></header>
+<div class="app">
+<aside>
+<div class="sidein">
+  <div class="logo"><img src="data:image/png;base64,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" alt="Sentinel Graph"></div>
+  <div class="navsearch"><input type="search" id="navq" placeholder="Search (Ctrl+/)" aria-label="Search menu"></div>
+  <nav>
+    <div class="navh" style="border-top:0;margin-top:0">General</div>
+    <a class="on" data-page="dashboard" href="#dashboard">Overview</a>
+    <a data-page="events" href="#events">Logs</a>
+    <div class="navh">Threat management</div>
+    <a data-page="incidents" href="#incidents">Incidents <span class="badge" id="navBadge">0</span></a>
+    <a data-page="reports" href="#reports">Dashboards</a>
+    <a data-page="users" href="#users">User analytics</a>
+    <a data-page="hunting" href="#hunting">Hunting</a>
+    <a data-page="graph" href="#graph">Graph investigation</a>
+    <a data-page="mitre" href="#mitre">MITRE ATT&amp;CK</a>
+    <a data-page="notebooks" href="#notebooks">Notebooks</a>
+    <div class="navh">Configuration</div>
+    <a data-page="start" href="#start">Getting started</a>
+    <a data-page="logs" href="#logs">Data collection</a>
+    <a data-page="rules" href="#rules">Analytics</a>
+    <a data-page="playbooks" href="#playbooks">Playbooks</a>
+    <a data-page="watchlists" href="#watchlists">Watchlists</a>
+    <a data-page="community" href="#community">Community</a>
+    <a data-page="workspace" href="#workspace">Workspace</a>
+  </nav>
+  <div class="spacer"></div>
+</div>
+</aside>
+<main id="top">
+  <div id="page-dashboard">
+  <div class="crumb"><a onclick="location.hash='dashboard'">Home</a> / Sentinel Graph</div>
+  <h1 class="ptitle">Sentinel Graph <span>| Overview</span></h1>
+  <div class="cmd"><button id="refresh">&#8635; Refresh</button><span>&#128339;</span><select class="sel" id="rangeSel"><option value="0">All data</option><option value="24">Last 24 hours</option><option value="72">Last 3 days</option></select><span class="scope-note muted"></span> <span id="rangeDates"></span><span id="dsTitle" style="margin-left:auto"></span></div>
+  <div class="panel band" id="band"></div>
+  <div id="banner"></div>
+  <div class="panel" id="pme"></div>
+  <div class="panel pipe" id="pipe"></div>
+  <div class="kpis" id="kpis" hidden></div>
+  <div class="grid2">
+    <div class="panel"><h2>Events and alerts over time <span class="sub">logins per hour (line) and incidents (red bars)</span></h2><div id="trend"></div></div>
+    <div class="panel feed"><h2>Recent incidents</h2><div id="feed"></div></div>
+  </div>
+  <div class="grid2" id="sec-graph">
+    <div class="panel">
+      <h2>Entity graph investigation <span class="sub" id="graphSub"></span></h2>
+      <div class="legend"><span><i style="background:var(--user)"></i>User</span><span><i style="background:var(--pc)"></i>Computer</span>
+        <span><i style="background:var(--high)"></i>Selected entity / failed logins</span><span>line thickness = number of logins</span></div>
+      <div class="graphbox">
+        <div id="graphwrap"><div id="graph"></div><div class="zoom"><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">&minus;</button><button id="zfit" title="Fit">&#9635;</button></div><div id="graphMsg"></div></div>
+        <div class="panel side" id="side"></div>
+      </div>
+    </div>
+    <div>
+      <div class="panel risky" style="margin-bottom:12px"><h2>Most risky entities</h2><div id="risky"></div></div>
+      <div class="panel"><h2>Incidents by severity</h2><div id="donut"></div></div>
+    </div>
+  </div>
+
+  <div class="grid2b">
+    <div class="panel why" id="why"><div class="empty">Select an incident.</div></div>
+    <div class="panel" id="sec-logs">
+      <div style="display:flex;justify-content:space-between;align-items:start;gap:8px"><h2 style="margin:0">Supporting log entries<br><span class="sub" style="margin:0">The raw logins behind the incident, with the signal each one triggered</span></h2>
+        <button class="btn small" id="csv">Export CSV</button></div>
+      <div class="scroll" id="logs" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <div class="grid2c" id="sec-incidents">
+    <div class="panel"><h2>Incidents <span class="sub" id="incCount"></span></h2><div class="scroll" id="recent"></div></div>
+    <div class="panel"><h2>Detection rules</h2><div id="rules"></div></div>
+  </div>
+
+  <div class="panel mitre" id="sec-mitre"><h2>MITRE ATT&amp;CK techniques detected</h2><div id="mitre"></div></div>
+  </div>
+  <div id="page-graph" hidden>
+    <div class="page-head"><div><div class="crumb"><a onclick="location.hash='dashboard'">Home</a> / Graph investigation</div>
+      <h1>Graph investigation</h1><div class="muted">Pick a view to see which accounts and computers are connected, and how the risky ones behave.</div></div></div>
+    <div class="panel" style="margin-bottom:12px"><div class="muted" style="margin-bottom:6px">Suggested views</div><div class="chips" id="gchips"></div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><pre class="cy" id="gcypher"></pre><button class="btn small" id="gcopy">Copy</button></div>
+      <div class="muted" style="margin-top:6px;font-size:12.5px" id="gstat"></div></div>
+    <div class="two" style="grid-template-columns:2fr 1fr">
+      <div class="panel"><div class="tabs" id="gtabs"><button data-t="graph" class="on">Graph</button><button data-t="table">Table</button><button data-t="schema">Schema</button><button data-t="help">Getting started</button></div>
+        <div id="gt-graph"><div class="row2" style="margin:0 0 10px">
+          <select class="sel" id="gtypes"><option value="all">All node types</option><option value="user">Users only</option><option value="computer">Computers only</option></select>
+          <select class="sel" id="glinks"><option value="all">All links</option><option value="fail">Failed logins only</option><option value="ok">Successful only</option></select>
+          <select class="sel" id="glayout"><option value="cose">Force layout</option><option value="concentric">Concentric</option><option value="circle">Circle</option></select>
+          <select class="sel" id="grisk"><option value="0">All risk levels</option><option value="25">Risk 25 or more</option><option value="45">Risk 45 or more</option></select>
+          <button class="btn small" id="greset">Reset view</button></div>
+          <div id="gwrap" style="position:relative"><div id="ggraph"></div><div id="gmsg" style="position:absolute;inset:0;display:grid;place-items:center;pointer-events:none"></div></div>
+          <div class="legend" id="glegend"></div></div>
+        <div id="gt-table" hidden></div>
+        <div id="gt-schema" hidden></div>
+        <div id="gt-help" hidden><p><b>Pick a suggested view</b> at the top to load a set of incidents as a graph.</p><p><b>Click a node</b> to see its risk score and why it was flagged.</p><p><b>Expand</b> (in the side panel) loads the neighbours of that user or computer from all the data, so you can pivot from one entity to the next.</p><p><b>Add to case</b> collects nodes you want to keep. The case list below the graph can be exported as CSV.</p><p><b>Filters</b> above the graph hide node types, risk levels, or links without failed logins.</p></div>
+      </div>
+      <div class="panel gside" id="gside"><div class="empty">Click a node to see its risk score and why it was flagged.</div></div>
+    </div>
+    <div class="two" style="grid-template-columns:2fr 1fr">
+      <div class="panel"><h2>Results <span class="sub">the same entities as the graph, as a table</span></h2><div id="gtable"></div></div>
+      <div class="panel"><h2>How to read this graph</h2>
+        <p><b>Blue circle:</b> a user. <b>Yellow circle:</b> a computer.</p>
+        <p><b>Red, orange or green ring and fill:</b> an entity with an incident, coloured by High, Medium or Low risk.</p>
+        <p><b>Red line:</b> logins that failed. <b>Line thickness:</b> number of logins.</p>
+        <p><b>Bigger circle:</b> more connections. <b>Click a node</b> to see its risk score and why it was flagged.</p></div>
+    </div>
+    <div class="panel" style="margin-bottom:12px"><h2>Case <span class="sub" id="caseN"></span></h2><div id="caseBox"></div></div>
+  </div>
+  <div id="page-more" hidden><div id="more"></div></div>
+  <div id="page-incident" hidden><div id="istory"></div></div>
+  <div id="page-logs" hidden>
+    <div class="page-head"><div><div class="crumb"><a onclick="location.hash='dashboard'">Home</a> / Authentication logs</div>
+      <h1>Authentication logs</h1><div class="muted">Import authentication logs as CSV. Sentinel Graph validates them, builds the graph and runs detection.</div></div>
+      <span style="display:flex;flex:none"><a class="btn small" href="/export/pdf" style="text-decoration:none;background:#fff;color:var(--accent);border:1px solid var(--accent);margin-right:8px">Export PDF summary</a><a class="btn small" href="/export/excel" style="text-decoration:none">Export Excel report</a></span></div>
+    <div class="panel steps5" id="lsteps"></div>
+    <div class="two">
+      <div class="panel"><h2>Import authentication logs <span class="sub">Uploading a new file runs the whole pipeline again.</span></h2>
+        <div class="drop" id="drop" tabindex="0" role="button"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg><br><b>Drag and drop a log file here</b><br>or click to choose a file<br>
+          <span style="font-size:12px" id="dropHint">.csv, .txt or .gz, up to 200 MB</span></div>
+        <input type="file" id="file" accept=".csv,.txt,.gz" hidden>
+        <div class="row2"><label class="muted">Detection mode
+          <select class="sel" id="mode"><option value="1">Rules + Isolation Forest</option><option value="0">Rules only</option></select></label>
+          <button class="btn" id="go" disabled>Upload and analyse</button>
+          <a class="btn small" href="/dataset/sample" style="text-decoration:none">Download sample file</a></div>
+        <div id="upMsg" style="margin-top:10px"></div></div>
+      <div class="panel" id="vrep"></div>
+    </div>
+    <div class="two">
+      <div class="panel"><h2>Expected columns <span class="sub">Nine comma-separated columns in this order, no header row.</span></h2>
+        <table class="t"><tr><th>Column</th><th>Meaning</th><th>Example</th></tr>
+        <tr><td><code>time</code></td><td>Seconds since the start of the data</td><td><code>269</code></td></tr>
+        <tr><td><code>src_user</code></td><td>User that starts the login</td><td><code>U249@DOM1</code></td></tr>
+        <tr><td><code>dst_user</code></td><td>User being logged in</td><td><code>U249@DOM1</code></td></tr>
+        <tr><td><code>src_pc</code></td><td>Source computer</td><td><code>C95</code></td></tr>
+        <tr><td><code>dst_pc</code></td><td>Destination computer</td><td><code>C140</code></td></tr>
+        <tr><td><code>auth_type</code></td><td>Kerberos, NTLM, Negotiate</td><td><code>Kerberos</code></td></tr>
+        <tr><td><code>logon_type</code></td><td>Network, Interactive, Service...</td><td><code>Network</code></td></tr>
+        <tr><td><code>orientation</code></td><td>LogOn or LogOff</td><td><code>LogOn</code></td></tr>
+        <tr><td><code>result</code></td><td>Success or Fail</td><td><code>Success</code></td></tr></table></div>
+      <div class="panel"><h2>Processing log <span class="sub" id="plSub"></span></h2><div id="plog"></div></div>
+    </div>
+    <div class="panel" style="margin-bottom:12px" id="autoBox"></div>
+    <div class="panel" style="margin-bottom:12px"><h2>Recent uploads</h2><div id="recentUp"></div></div>
+  </div>
+</main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => (n == null ? "n/a" : Number(n).toLocaleString("en-IN"));
+const LV = { High: "var(--high)", Medium: "var(--med)", Low: "var(--low)" };
+const state = { all: [], ov: null, selected: null, rows: [], cy: null, query: "" };
+
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+async function api(path) {
+  const r = await fetch(path);
+  if (r.status === 401 && state.me && state.me.enabled) { showSignin("Your session ended. Please sign in again."); throw new Error("Sign in required"); }
+  if (!r.ok) {
+    let msg = r.status + " " + r.statusText;
+    try { const j = await r.json(); if (j.detail) msg = j.detail; } catch (e) { /* keep status text */ }
+    throw new Error(msg);
+  }
+  return r.json();
+}
+
+/* ---------- small SVG helpers ---------- */
+function spark(vals, color, w = 96, h = 36) {
+  const max = Math.max(1, ...vals), step = vals.length > 1 ? w / (vals.length - 1) : w;
+  const pts = vals.map((v, i) => [i * step, h - 3 - (v / max) * (h - 8)]);
+  const line = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${line} L${w} ${h} L0 ${h} Z" fill="${color}" opacity=".12"/><path d="${line}" fill="none" stroke="${color}" stroke-width="1.6"/></svg>`;
+}
+function donut(sev) {
+  const tot = sev.High + sev.Medium + sev.Low || 1, R = 52, C = 2 * Math.PI * R; let off = 0;
+  const arcs = ["High", "Medium", "Low"].map((k) => { const len = sev[k] / tot * C; const a = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${LV[k]}" stroke-width="20" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`; off += len; return a; }).join("");
+  const legend = ["High", "Medium", "Low"].map((k) => `<div><i style="background:${LV[k]}"></i>${k}<b>${sev[k]} &middot; ${Math.round(sev[k] / tot * 100)}%</b></div>`).join("");
+  return `<div class="donutwrap"><svg width="140" height="140">${arcs}<text x="70" y="68" text-anchor="middle" style="font-size:26px;font-weight:700;fill:var(--text)">${tot === 1 && !sev.High && !sev.Medium && !sev.Low ? 0 : sev.High + sev.Medium + sev.Low}</text><text x="70" y="86" text-anchor="middle">Total</text></svg><div class="lg">${legend}</div></div>`;
+}
+function trendChart(tr, selected) {
+  const W = 620, H = 220, L = 46, B = 28, T = 14, pw = W - L - 8, ph = H - B - T, n = tr.events.length;
+  const maxE = Math.max(1, ...tr.events), maxI = Math.max(1, ...tr.incidents), x = (i) => L + (n > 1 ? i / (n - 1) * pw : 0);
+  const pts = tr.events.map((v, i) => [x(i), T + ph - v / maxE * ph]);
+  const line = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+  const bw = Math.max(2, pw / n * 0.6);
+  const bars = tr.incidents.map((v, i) => v ? `<rect x="${x(i) - bw / 2}" y="${T + ph - v / maxI * ph * 0.45}" width="${bw}" height="${v / maxI * ph * 0.45}" fill="var(--high)" opacity=".8"/>` : "").join("");
+  const grid = [0, .5, 1].map((f) => `<line x1="${L}" x2="${W - 8}" y1="${T + ph - f * ph}" y2="${T + ph - f * ph}" stroke="var(--grid)"/><text x="${L - 6}" y="${T + ph - f * ph + 4}" text-anchor="end">${fmt(Math.round(maxE * f))}</text>`).join("");
+  const days = Math.ceil(n * tr.bin_s / 86400), ticks = [];
+  for (let d = 0; d < days; d++) { const i = Math.round((d * 86400 / tr.bin_s) - 0); if (i < n) ticks.push(`<text x="${x(i)}" y="${H - 8}" text-anchor="start">Day ${d + 1}</text>`); }
+  let mark = "";
+  if (selected) { const i = Math.min(n - 1, Math.max(0, Math.floor(selected.start_s / tr.bin_s) - tr.first_bin)); mark = `<circle cx="${x(i)}" cy="${pts[i][1]}" r="5" fill="var(--high)" stroke="var(--panel)" stroke-width="2"/><text x="${Math.min(x(i), W - 130)}" y="${Math.max(pts[i][1] - 10, 10)}" style="fill:var(--high);font-weight:600">selected: ${esc(selected.entity)}</text>`; }
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Logins per hour with incident markers">${grid}<path d="${line} L${x(n - 1)} ${T + ph} L${L} ${T + ph} Z" fill="var(--accent)" opacity=".12"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="1.6"/>${bars}${ticks.join("")}${mark}</svg>
+  <div class="legend" style="margin:4px 0 0"><span><i style="background:var(--accent)"></i>Logins per hour</span><span><i style="background:var(--high)"></i>Incidents (bars)</span></div>`;
+}
+
+/* ---------- render ---------- */
+function renderTop() {
+  const ov = state.ov, p = ov.pipeline, high = state.all.filter((i) => i.level === "High");
+  $("navBadge").textContent = high.length; $("bellN").textContent = high.length;
+  $("range").textContent = Math.max(1, Math.round(ov.trend.events.length * ov.trend.bin_s / 86400)) + " days of data";
+  renderBanner();
+  const step = (t, v, s) => `<div class="step"><span class="tick">&#10003;</span><div><b>${t}</b><small>${v}</small></div></div>`;
+  $("pipe").innerHTML = step("Upload", fmt(p.rows_read) + " rows") + '<span class="arrow">&rarr;</span>' + step("Validated", fmt(p.rows_kept) + " rows") +
+    '<span class="arrow">&rarr;</span>' + step("Graph built", fmt(p.entities) + " entities") + '<span class="arrow">&rarr;</span>' +
+    step("Detection", fmt(p.incidents) + " incidents") + '<span class="pill ok" style="margin-left:auto">&#10003; Ran OK</span>';
+  renderBand();
+  const cols = ["var(--accent)", "#7a52c7", "var(--high)", "var(--low)"];
+  $("kpis").innerHTML = ov.kpis.map((k, i) => `<div class="panel kpi"><div><div class="l">${esc(k.label)}</div><div class="n">${fmt(k.value)}</div><div class="note">${esc(k.note)}</div></div>${spark(k.spark, cols[i % 4])}</div>`).join("");
+  renderScoped();
+}
+
+const vis = () => (state.rangeIds ? state.all.filter((i) => state.rangeIds.has(i.id)) : state.all);
+function renderBanner() {
+  const top = vis()[0];
+  $("banner").innerHTML = top && top.level === "High" ? `<div class="banner"><div class="bn-main"><span class="tag">HIGH SEVERITY &middot; TOP INCIDENT</span><h3>${esc(top.headline.replace(/^High risk \(\d+\/100\): /, ""))}</h3>
+    <div class="bn-meta"><span>Entity <b>${esc(top.entity)}</b></span><span>When <b>${esc(top.when)}</b></span><span>Detected by <b>${top.rules.map((r) => esc(RULE_NAME[r] || r)).join(", ")}</b></span></div></div>
+    <div class="bn-risk"><b>${top.score}</b><small>of 100</small></div><div class="go"><button class="btn" id="invest">Investigate</button></div></div>` : "";
+  if ($("invest")) $("invest").onclick = () => openIncident(top.id);
+}
+function renderPme() {
+  const el = $("pme"); if (!el) return;
+  const v = vis().slice().sort((a, b) => b.score - a.score).slice(0, 12), W = 760, H = 330;
+  const col = (l) => (l === "High" ? "var(--high)" : l === "Medium" ? "var(--med)" : "var(--low)");
+  const placed = [];
+  v.forEach((i) => {
+    const r = 9 + i.score * 0.3;
+    for (let t = 0; t < 120; t += 0.18) {
+      const x = W / 2 + Math.cos(t) * t * 19, y = H / 2 - 10 + Math.sin(t) * t * 10;
+      if (x - r < 12 || x + r > W - 12 || y - r < 12 || y + r > H - 26) continue;
+      if (placed.every((p) => Math.hypot(p.x - x, p.y - y) >= p.r + r + 30)) { placed.push({ x, y, r, i }); break; }
+    }
+  });
+  const cnt = { High: 0, Medium: 0, Low: 0 }; vis().forEach((i) => cnt[i.level]++);
+  el.innerHTML = `<h2>Potential malicious activity <span class="sub">each circle is one incident; a bigger circle means a higher risk score</span></h2>
+    <div style="display:flex;gap:24px;align-items:stretch;flex-wrap:wrap">
+    <div style="flex:1 1 520px;min-width:0"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;background:var(--bg);border-radius:2px;display:block" role="img" aria-label="Bubble chart of the highest-risk incidents">
+      ${placed.map((p) => `<g style="cursor:pointer" data-id="${esc(p.i.id)}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(p.r + 6).toFixed(1)}" fill="${col(p.i.level)}" opacity=".22"/><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.r.toFixed(1)}" fill="${col(p.i.level)}"/>
+        <text x="${p.x.toFixed(1)}" y="${(p.y + 4).toFixed(1)}" text-anchor="middle" font-size="${Math.max(10, p.r * 0.7).toFixed(0)}" style="fill:#fff;font-weight:600">${p.i.score}</text>
+        <text x="${p.x.toFixed(1)}" y="${(p.y + p.r + 17).toFixed(1)}" text-anchor="middle" font-size="11" style="fill:var(--muted)">${esc(p.i.entity.split("@")[0])}</text><title>${esc(p.i.entity)}: risk ${p.i.score}/100 (${p.i.level})</title></g>`).join("")}
+      ${placed.length ? "" : `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--muted)" font-size="14">No incidents in this range</text>`}</svg></div>
+    <div style="flex:0 0 190px;display:flex;flex-direction:column;justify-content:space-around;gap:14px">
+      ${[["High", "HIGH-RISK INCIDENTS", "--high"], ["Medium", "MEDIUM-RISK INCIDENTS", "--med"], ["Low", "LOW-RISK INCIDENTS", "--low"]].map(([l, t, c]) => `<div><div style="font-size:11px;letter-spacing:.6px;color:var(--muted)">${t}</div><div style="font-size:26px;font-weight:600"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(${c});margin-right:8px"></span>${cnt[l]}</div></div>`).join("")}
+    </div></div>`;
+  el.querySelectorAll("g[data-id]").forEach((g) => g.onclick = () => openIncident(g.dataset.id));
+}
+function renderScoped() {
+  renderPme();
+  const ov = state.ov, v = vis(), scoped = !!state.rangeIds;
+  const sev = { High: 0, Medium: 0, Low: 0 }, byRule = {}, mitreNow = {};
+  const idKey = Object.fromEntries(Object.keys(ov.mitre).map((k) => [k.split(" ")[0], k]));
+  if (scoped) v.forEach((i) => { sev[i.level]++; i.rules.forEach((r) => (byRule[r] = (byRule[r] || 0) + 1)); i.mitre.forEach((m) => { const k = idKey[m] || m; mitreNow[k] = (mitreNow[k] || 0) + 1; }); });
+  const rulesNow = scoped ? ov.rules.map((r) => ({ ...r, alerts: byRule[r.rule] || 0 })) : ov.rules;
+  if (!scoped) Object.assign(mitreNow, ov.mitre);
+  $("donut").innerHTML = donut(scoped ? sev : ov.severity);
+  $("rules").innerHTML = `<table><tr><th>Rule</th><th>Setting</th><th>Incidents</th><th>Status</th></tr>${rulesNow.map((r) =>
+    `<tr><td><b>${esc(r.title)}</b></td><td class="muted">${esc(r.threshold)}</td><td>${r.alerts}</td><td><span class="pill ${r.alerts ? "ok" : "grey"}">${r.alerts ? "Fired" : "Quiet"}</span></td></tr>`).join("")}</table>`;
+  const mx = Math.max(1, ...Object.values(mitreNow));
+  $("mitre").innerHTML = Object.entries(mitreNow).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="m"><span>${esc(k)}</span><div class="bar"><i style="width:${v / mx * 100}%"></i></div><b>${v}</b></div>`).join("") || '<div class="empty">No techniques detected.</div>';
+}
+function matches(i) { const q = state.query.toLowerCase(); return !q || i.entity.toLowerCase().includes(q) || i.id.toLowerCase().includes(q) || i.rules.join(" ").includes(q); }
+function statusOf(id) { return store("status:" + id) || "Open"; }
+
+function renderLists() {
+  const list = vis().filter(matches);
+  $("risky").innerHTML = vis().slice(0, 6).map((i) => `<div class="r" data-id="${esc(i.id)}"><span class="dot" style="background:${LV[i.level]}"></span><span class="nm">${esc(i.entity)}</span>
+    <span class="bar"><i style="width:${i.score}%;background:${LV[i.level]}"></i></span><b style="color:${LV[i.level]};width:34px;text-align:right">${i.score}</b></div>`).join("");
+  $("feed").innerHTML = [...vis()].sort((a, b) => b.start_s - a.start_s).slice(0, 6).map((i) => `<div class="f" data-id="${esc(i.id)}" style="--c:${LV[i.level]}"><span class="dot" style="background:${LV[i.level]}"></span>
+    <div><b>${esc(i.entity)}</b> <span class="muted">${esc(i.rules.join(", ").replace(/_/g, " "))}</span></div><span class="t">${esc(i.when.split(" to ")[0])}</span></div>`).join("");
+  $("incCount").textContent = list.length + " of " + vis().length;
+  $("recent").innerHTML = list.length ? `<table><tr><th>Entity</th><th>What happened</th><th>Severity</th><th>Status</th></tr>${list.map((i) => `
+    <tr class="click${i.id === state.selected ? " sel" : ""}" data-id="${esc(i.id)}"><td><b>${esc(i.entity)}</b><br><span class="muted">${esc(i.when.split(" to ")[0])}</span></td>
+    <td>${esc(i.rules.map((r) => r.replace(/_/g, " ")).join(" + "))}</td><td><span class="pill ${i.level}">${i.level} ${i.score}</span></td>
+    <td><select class="st" data-st="${esc(i.id)}">${STATUSES.map((s) => `<option${statusOf(i.id) === s ? " selected" : ""}>${s}</option>`).join("")}</select></td></tr>`).join("")}</table>` : '<div class="empty">No incidents match your search.</div>';
+  document.querySelectorAll("[data-id]").forEach((el) => el.onclick = (e) => { if (e.target.closest("select")) return; select(el.dataset.id); });
+  document.querySelectorAll("select.st").forEach((el) => el.onchange = () => { store("status:" + el.dataset.st, el.value); renderBand(); });
+}
+
+async function select(id) {
+  state.selected = id;
+  document.querySelectorAll("tr.click").forEach((el) => el.classList.toggle("sel", el.dataset.id === id));
+  try {
+    const inc = await api("/incidents/" + encodeURIComponent(id));
+    state.inc = inc; renderWhy(inc); renderSide(inc);
+    $("trend").innerHTML = trendChart(state.ov.trend, inc);
+    $("graphSub").textContent = inc.entity;
+    drawGraph(inc); loadLogs(inc);
+  } catch (e) { $("why").innerHTML = `<div class="err">Could not load this incident: ${esc(e.message)}</div>`; }
+}
+
+function renderWhy(inc) {
+  const total = inc.score_breakdown.reduce((a, b) => a + b.points, 0);
+  $("why").innerHTML = `<div class="score" style="color:${LV[inc.level]}">${inc.score}<small>risk score</small></div><h2 style="margin:0">Why was this flagged?</h2>
+    <div class="muted">${esc(inc.entity)} &middot; ${esc(inc.when)}</div><div class="summary">${esc(inc.summary)}</div>
+    ${inc.score_breakdown.map((b) => `<div class="sig"><div class="top"><span>${esc(b.title)}</span><span style="color:${LV[inc.level]}">+${b.points}</span></div>
+      <div class="ev">${esc(b.evidence)}</div><div class="meter"><i style="width:${Math.min(100, b.points * 2.5)}%;background:${LV[inc.level]}"></i></div></div>`).join("")}
+    <div class="foot">Score = sum of signals (${inc.score_breakdown.map((b) => b.points).join(" + ")}${total > 100 ? ", capped at 100" : ""}). Each signal compares with this entity's own normal behaviour.</div>
+    <div style="margin-top:8px">${inc.mitre.map((m) => `<a class="pill grey" style="text-decoration:none;margin-right:6px" href="${esc(m.url)}" target="_blank" rel="noopener" title="${esc(m.tactic)}">${esc(m.id)} ${esc(m.name)}</a>`).join("")}</div>
+    ${inc.recommended_actions.length ? `<div class="foot"><b>What to do:</b> ${inc.recommended_actions.map(esc).join(" ")}</div>` : ""}`;
+}
+
+function renderSide(inc, conns) {
+  $("side").innerHTML = `<h3><span>${esc(inc.entity)}</span><span class="pill ${inc.level}">${inc.level}</span></h3>
+    <div class="kv"><span>Type</span><b>${inc.entity_type === "user" ? "User" : "Computer"}</b></div>
+    <div class="kv"><span>Risk score</span><b style="color:${LV[inc.level]}">${inc.score} / 100</b></div>
+    <div class="meter"><i style="width:${inc.score}%;background:${LV[inc.level]}"></i></div>
+    <div class="kv"><span>Signals</span><b>${inc.score_breakdown.length}</b></div>
+    <div class="kv"><span>Connections</span><b id="conns">${conns == null ? "..." : conns + (conns === 1 ? " entity" : " entities")}</b></div>
+    <button class="btn ghost" id="viewInc">View incident &rarr;</button>`;
+  $("viewInc").onclick = () => openIncident(inc.id);
+}
+
+async function drawGraph(inc) {
+  const box = $("graph"), msg = $("graphMsg"); msg.innerHTML = "";
+  if (state.cy) { state.cy.destroy(); state.cy = null; }
+  if (!window.cytoscape) { msg.innerHTML = '<div class="err">The graph library did not load (check your internet connection).</div>'; return; }
+  try {
+    const q = new URLSearchParams({ entity_type: inc.entity_type, start: Math.max(0, inc.start_s - 900), end: inc.end_s + 900 });
+    const g = await api("/graph/" + encodeURIComponent(inc.entity) + "?" + q);
+    if (state.inc !== inc) return;
+    renderSide(inc, g.nodes.length - 1);
+    const maxC = Math.max(1, ...g.edges.map((e) => e.data.count)), cu = css("--user"), cp = css("--pc"), ch = css(inc.level === "High" ? "--high" : inc.level === "Medium" ? "--med" : "--low"),
+      tx = css("--text"), ln = css("--line"), hi = css("--high");
+    state.cy = cytoscape({
+      container: box, elements: [...g.nodes, ...g.edges], wheelSensitivity: 0.25,
+      layout: { name: "concentric", minNodeSpacing: 24, concentric: (n) => (n.data("centre") ? 10 : 1), levelWidth: () => 1 },
+      style: [
+        { selector: "node", style: { label: "data(label)", color: tx, "font-size": 10, "text-valign": "bottom", "text-margin-y": 4, "background-color": (n) => (n.data("type") === "user" ? cu : cp), width: 20, height: 20 } },
+        { selector: "node[?centre]", style: { "background-color": ch, width: 38, height: 38, "font-size": 12, "font-weight": "bold", "border-width": 4, "border-color": ch, "border-opacity": 0.3 } },
+        { selector: "edge", style: { width: (e) => 1 + 5 * e.data("count") / maxC, "line-color": (e) => (e.data("failures") > 0 ? hi : ln), "target-arrow-color": (e) => (e.data("failures") > 0 ? hi : ln),
+            "target-arrow-shape": "triangle", "curve-style": "bezier", opacity: 0.95 } },
+      ],
+    });
+  } catch (e) { msg.innerHTML = `<div class="err">No graph for this incident: ${esc(e.message)}</div>`; renderSide(inc, 0); }
+}
+
+async function loadLogs(inc) {
+  $("logs").innerHTML = '<div class="empty">Loading...</div>';
+  try {
+    const d = await api("/incidents/" + encodeURIComponent(inc.id) + "/events?limit=80");
+    state.rows = d.rows;
+    const cls = (t) => (t.includes("Failed") ? "fail" : t === "Normal" ? "norm" : "warn");
+    $("logs").innerHTML = `<table><tr><th>Time</th><th>User</th><th>From</th><th>To</th><th>Result</th><th>Signal</th></tr>${d.rows.map((r) => `
+      <tr><td class="mono">${esc(r.clock)}</td><td>${esc(r.user)}</td><td class="mono">${esc(r.device)}</td><td class="mono">${esc(r.resource)}</td>
+      <td><span class="pill ${r.result === "Success" ? "ok" : "High"}">${esc(r.result)}</span></td><td>${r.signal.split(", ").map((t) => `<span class="tagc ${cls(t)}">${esc(t)}</span>`).join("")}</td></tr>`).join("")}</table>
+      ${d.total > d.shown ? `<div class="muted" style="padding:8px">Showing the first ${d.shown} of ${d.total} logins.</div>` : ""}`;
+  } catch (e) { $("logs").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+
+$("csv").onclick = () => {
+  if (!state.rows.length) return;
+  const head = ["clock", "user", "device", "resource", "result", "signal"];
+  const body = state.rows.map((r) => head.map((h) => '"' + String(r[h]).replace(/"/g, '""') + '"').join(","));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([[head.join(","), ...body].join("\n")], { type: "text/csv" }));
+  a.download = "incident_logins.csv"; a.click(); URL.revokeObjectURL(a.href);
+};
+$("zin").onclick = () => state.cy && state.cy.zoom(state.cy.zoom() * 1.25);
+$("zout").onclick = () => state.cy && state.cy.zoom(state.cy.zoom() / 1.25);
+$("zfit").onclick = () => state.cy && state.cy.fit();
+$("q").addEventListener("input", (e) => { state.query = e.target.value.trim(); renderLists(); });
+$("bell").onclick = () => { location.hash = "dashboard"; setTimeout(() => $("sec-incidents").scrollIntoView({ behavior: "smooth" }), 30); };
+function setActive(el) { document.querySelectorAll("nav a").forEach((x) => x.classList.remove("on")); if (el) el.classList.add("on"); }
+document.querySelectorAll("nav a[data-go]").forEach((a) => a.onclick = () => {
+  if (page() !== "dashboard") location.hash = "dashboard";
+  setActive(a); setTimeout(() => $(a.dataset.go).scrollIntoView({ behavior: "smooth" }), 30);
+});
+const MORE = ["incidents", "reports", "users", "hunting", "events", "start", "rules", "playbooks", "watchlists", "mitre", "notebooks", "community", "workspace"];
+function page() { const h = location.hash.slice(1); return h === "logs" || h === "graph" || MORE.includes(h) ? h : h.startsWith("incident/") ? "incident" : "dashboard"; }
+function route() {
+  const p = page(), more = MORE.includes(p);
+  $("page-dashboard").hidden = p !== "dashboard"; $("page-logs").hidden = p !== "logs"; $("page-incident").hidden = p !== "incident"; $("page-graph").hidden = p !== "graph"; $("page-more").hidden = !more;
+  setActive(p === "incident" ? document.querySelector('nav a[data-page="incidents"]') : document.querySelector(`nav a[data-page="${p}"]`));
+  if (more) renderMore(p); else if (p === "logs") loadLogsPage(); else if (p === "graph") loadGraphPage(); else if (p === "incident") loadStory(decodeURIComponent(location.hash.slice(10))); else { renderBand(); if (state.inc) drawGraph(state.inc); }
+  window.scrollTo(0, 0);
+}
+function openIncident(id) { location.hash = "incident/" + encodeURIComponent(id); }
+
+const STATUSES = ["Open", "Investigating", "Resolved", "False positive"];
+function csvDownload(rows, name) {
+  const head = ["time", "user", "from", "to", "result", "signal"];
+  const body = rows.map((r) => [r.clock, r.user, r.device, r.resource, r.result, r.signal].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","));
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([[head.join(",")].concat(body).join("\n")], { type: "text/csv" })); a.download = name; a.click();
+}
+function storyPath(inc, rows) {
+  const seen = new Map();
+  rows.forEach((r) => { const k = r.resource; const o = seen.get(k) || { pc: k, fails: 0, first: r.clock }; if (r.result !== "Success") o.fails++; seen.set(k, o); });
+  const list = [...seen.values()], shown = list.slice(0, 14);
+  if (!shown.length) return '<div class="empty">No login rows for this incident.</div>';
+  return `<div class="path"><div class="pn me"><b>${esc(inc.entity)}</b><small>${inc.entity_type === "user" ? "user" : "computer"}</small></div>${shown.map((n) => `<span class="arr">&rarr;</span><div class="pn ${n.fails ? "bad" : ""}"><b class="mono">${esc(n.pc)}</b><small>${esc(n.first.replace(/^day \d+, /, ""))}${n.fails ? " &middot; " + n.fails + " failed" : ""}</small></div>`).join("")}${list.length > shown.length ? `<span class="muted">+${list.length - shown.length} more</span>` : ""}</div>`;
+}
+function storyTimeline(rows) {
+  const groups = [];
+  rows.forEach((r) => { const g = groups[groups.length - 1]; if (g && g.signal === r.signal) { g.n++; g.last = r.clock; g.pcs.add(r.resource); } else groups.push({ signal: r.signal, first: r.clock, last: r.clock, n: 1, pcs: new Set([r.resource]) }); });
+  return groups.slice(0, 10).map((g) => `<div class="tl"><div class="dt" style="background:${g.signal.includes("Failed") ? "var(--high)" : g.signal === "Normal" ? "var(--low)" : "var(--med)"}"></div>
+    <div><b>${esc(g.first)}</b> &middot; ${esc(g.signal)}<div class="muted">${g.n} login${g.n === 1 ? "" : "s"}${g.pcs.size > 1 ? " across " + g.pcs.size + " computers" : ""}${g.last !== g.first ? ", until " + esc(g.last.replace(/^day \d+, /, "")) : ""}</div></div></div>`).join("") || '<div class="empty">No login rows.</div>';
+}
+async function loadStory(id) {
+  const box = $("istory"); box.innerHTML = '<div class="empty">Loading incident...</div>';
+  let inc, ev;
+  try { [inc, ev] = await Promise.all([api("/incidents/" + encodeURIComponent(id)), api("/incidents/" + encodeURIComponent(id) + "/events?limit=200")]); }
+  catch (e) { box.innerHTML = `<div class="panel err">Could not load this incident: ${esc(e.message)}<br><a style="color:var(--accent);cursor:pointer" onclick="location.hash='dashboard'">Back to the dashboard</a></div>`; return; }
+  const rows = ev.rows, pcs = new Set(rows.flatMap((r) => [r.device, r.resource]).filter((x) => x !== inc.entity)), users = new Set(rows.map((r) => r.user));
+  const mins = Math.max(1, Math.round((inc.end_s - inc.start_s) / 60)), total = inc.score_breakdown.reduce((a, b) => a + b.points, 0), col = LV[inc.level];
+  const st = statusOf(id), lvTag = { High: "r", Medium: "y", Low: "b" }[inc.level];
+  box.innerHTML = `<div class="ihead"><div class="crumb"><a onclick="location.hash='dashboard'">Home</a> / <a onclick="location.hash='dashboard';setTimeout(()=>$('sec-incidents').scrollIntoView(),30)">Incidents</a> / ${esc(inc.entity)}</div>
+    <h1>${esc(inc.headline)}</h1>
+    <div class="tags"><span class="tag ${lvTag}">${inc.level}</span><span class="tag b" id="stTag">${esc(st)}</span><span class="muted">${esc(inc.when)} &middot; Owner: Erika Binu</span></div>
+    <div class="acts"><label class="muted">Status <select class="sel" id="stSel">${STATUSES.map((x) => `<option${x === st ? " selected" : ""}>${x}</option>`).join("")}</select></label>
+      <button class="btn small" id="stCsv">Export CSV</button><button class="btn" id="stGraph" style="background:var(--accent)">Open in graph</button></div></div>
+    <div class="inote">${esc(inc.summary)}</div>
+    <div class="tiles"><div class="panel"><small>Risk score</small><b style="color:${col}">${inc.score} / 100</b><span>${inc.level}</span></div>
+      <div class="panel"><small>Signals</small><b>${inc.score_breakdown.length}</b><span>${inc.score_breakdown.map((b) => esc(b.title)).join(", ")}</span></div>
+      <div class="panel"><small>Assets</small><b>${pcs.size + users.size + 1 - (users.has(inc.entity) ? 1 : 0)}</b><span>${pcs.size} computers, ${users.size} user${users.size === 1 ? "" : "s"}</span></div>
+      <div class="panel"><small>Techniques</small><b>${inc.mitre.length}</b><span>${inc.mitre.map((m) => m.id).join(", ")}</span></div>
+      <div class="panel"><small>Duration</small><b>${mins} min</b><span>${esc(inc.when)}</span></div></div>
+    <div class="two">
+      <div class="panel"><h2>Attack story <span class="sub">computers reached, in order. Red = failed logins.</span></h2>${storyPath(inc, rows)}</div>
+      <div class="panel"><h2>Why was this flagged? <span class="sub">${esc(inc.entity)}</span></h2>
+        ${inc.score_breakdown.map((b) => `<div class="sig"><div class="top"><span>${esc(b.title)}</span><span style="color:${col}">+${b.points}</span></div><div class="ev">${esc(b.evidence)}</div><div class="meter"><i style="width:${Math.min(100, b.points * 2.5)}%;background:${col}"></i></div></div>`).join("")}
+        <div class="foot">Score = ${inc.score_breakdown.map((b) => b.points).join(" + ")}${total > 100 ? ", capped at 100" : ""} = ${inc.score}. Each signal compares with this entity's own normal behaviour.</div></div></div>
+    <div class="two">
+      <div class="panel"><h2>Timeline <span class="sub">what happened, in order</span></h2>${storyTimeline(rows)}</div>
+      <div class="panel"><h2>Supporting log entries <span class="sub">${ev.shown} of ${fmt(ev.total)} logins around the incident</span></h2><div class="scroll" id="stRows"></div></div></div>
+    <div class="two">
+      <div class="panel"><h2>Recommended response <span class="sub">suggested steps for the analyst</span></h2>
+        ${inc.recommended_actions.map((a, i) => `<label class="chk"><input type="checkbox" data-chk="${i}"${store("chk:" + id + ":" + i) ? " checked" : ""}><span>${esc(a)}</span></label>`).join("") || '<div class="empty">No actions suggested.</div>'}
+        <div class="row2"><button class="btn" id="stRes" style="background:var(--accent)">Mark as resolved</button><button class="btn small" id="stFp">Mark as false positive</button></div></div>
+      <div class="panel"><h2>MITRE ATT&amp;CK mapping <span class="sub">each rule maps to a known technique</span></h2>
+        <table class="t"><tr><th>ID</th><th>Technique</th><th>Tactic</th></tr>${inc.mitre.map((m) => `<tr><td class="mono"><a style="color:var(--accent)" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.id)}</a></td><td><b>${esc(m.name)}</b></td><td class="muted">${esc(m.tactic)}</td></tr>`).join("")}</table></div></div>`;
+  const cls = (t) => (t.includes("Failed") ? "fail" : t === "Normal" ? "norm" : "warn");
+  $("stRows").innerHTML = `<table><tr><th>Time</th><th>User</th><th>From</th><th>To</th><th>Result</th><th>Signal</th></tr>${rows.map((r) => `<tr><td class="mono">${esc(r.clock)}</td><td>${esc(r.user)}</td><td class="mono">${esc(r.device)}</td><td class="mono">${esc(r.resource)}</td><td><span class="pill ${r.result === "Success" ? "ok" : "High"}">${esc(r.result)}</span></td><td>${r.signal.split(", ").map((t) => `<span class="tagc ${cls(t)}">${esc(t)}</span>`).join("")}</td></tr>`).join("")}</table>`;
+  const setSt = (v) => { store("status:" + id, v); $("stSel").value = v; $("stTag").textContent = v; };
+  $("stSel").onchange = (e) => setSt(e.target.value);
+  $("stRes").onclick = () => setSt("Resolved"); $("stFp").onclick = () => setSt("False positive");
+  $("stCsv").onclick = () => csvDownload(rows, `incident_${inc.entity}.csv`);
+  $("stGraph").onclick = () => { location.hash = "dashboard"; setTimeout(() => { select(id); $("sec-graph").scrollIntoView({ behavior: "smooth" }); }, 60); };
+  box.querySelectorAll("input[data-chk]").forEach((c) => c.onchange = () => store("chk:" + id + ":" + c.dataset.chk, c.checked ? "1" : ""));
+}
+const GVIEWS = [["high_risk", "High-risk entities and their computers"], ["failed_logins", "Failed-login bursts"], ["many_computers", "Users on many computers"], ["off_hours", "Off-hours logins"], ["shared_devices", "Shared devices"], ["all", "Top incidents"]];
+const gs = { view: "high_risk", data: null, cy: null };
+function gColor(d) { return d.level ? css(d.level === "High" ? "--high" : d.level === "Medium" ? "--med" : "--low") : css(d.type === "user" ? "--user" : "--pc"); }
+async function loadGraphPage(view) {
+  if (view) gs.view = view;
+  renderCase(); setGTab("graph");
+  $("gchips").innerHTML = GVIEWS.map(([k, l]) => `<button class="chip2${k === gs.view ? " on" : ""}" data-v="${k}">${l}</button>`).join("");
+  $("gchips").querySelectorAll("button").forEach((b) => b.onclick = () => loadGraphPage(b.dataset.v));
+  $("gmsg").innerHTML = '<span class="muted">Loading...</span>';
+  try { gs.data = await api("/graph?preset=" + gs.view); } catch (e) { $("gmsg").innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  $("gcypher").textContent = gs.data.cypher;
+  $("gside").innerHTML = '<div class="empty">Click a node to see its risk score and why it was flagged.</div>';
+  drawGraphPage();
+}
+function drawGraphPage() {
+  const d = gs.data; if (!d) return;
+  const minRisk = +$("grisk").value, types = $("gtypes").value;
+  let nodes = d.nodes.filter((n) => types === "all" || n.data.type === types);
+  if (minRisk > 0) {
+    const keep = new Set(d.nodes.filter((n) => n.data.risk >= minRisk).map((n) => n.data.id));
+    d.edges.forEach((e) => { if (keep.has(e.data.source)) keep.add(e.data.target); if (keep.has(e.data.target)) keep.add(e.data.source); });
+    nodes = nodes.filter((n) => keep.has(n.data.id));
+  }
+  const linkMode = $("glinks").value;
+  let ids = new Set(nodes.map((n) => n.data.id)), edges = d.edges.filter((e) => ids.has(e.data.source) && ids.has(e.data.target) && (linkMode === "all" || (linkMode === "fail" ? e.data.failures > 0 : e.data.failures === 0)));
+  if (linkMode !== "all") { const used = new Set(); edges.forEach((e) => { used.add(e.data.source); used.add(e.data.target); }); nodes = nodes.filter((n) => used.has(n.data.id) || n.data.risk > 0); ids = new Set(nodes.map((n) => n.data.id)); edges = edges.filter((e) => ids.has(e.data.source) && ids.has(e.data.target)); }
+  gs.shown = nodes;
+  const risky = nodes.filter((n) => n.data.risk > 0).length;
+  $("gstat").textContent = d.nodes.length ? `${d.label}: ${nodes.length} nodes, ${edges.length} edges, ${risky} with an incident. Built from the scored incidents. The query above is the Neo4j equivalent for reference; this page does not run it.` : "No incidents match this view in the loaded data.";
+  $("gmsg").innerHTML = d.nodes.length ? "" : '<span class="muted">Nothing to show for this view.</span>';
+  const cnt = (f) => nodes.filter((n) => f(n.data)).length;
+  $("glegend").innerHTML = [["--user", "Users", (x) => x.type === "user" && !x.level], ["--pc", "Computers", (x) => x.type === "computer" && !x.level], ["--high", "High risk", (x) => x.level === "High"], ["--med", "Medium risk", (x) => x.level === "Medium"], ["--low", "Low risk", (x) => x.level === "Low"]].map(([v, l, f]) => `<span><i class="sw" style="background:${css(v)}"></i>${l} <span class="lg-n">${cnt(f)}</span></span>`).join("") + `<span style="color:${css("--high")}">&#8212; failed logins</span>`;
+  const rows = d.rows.filter((r) => r.score >= minRisk);
+  $("gtable").innerHTML = rows.length ? `<table class="t"><tr><th>Entity</th><th>Type</th><th>Risk</th><th>Connections</th><th>Main rule</th><th>When</th></tr>${rows.map((r) => `<tr class="pick" data-n="${esc(r.entity)}"><td class="mono"><b>${esc(r.entity)}</b></td><td>${r.type}</td><td><b style="color:${LV[r.level]}">${r.score}</b></td><td>${r.connections}</td><td>${esc(r.main_rule)}</td><td class="muted">${esc(r.when)}</td></tr>`).join("")}</table>` : '<div class="empty">No rows.</div>';
+  $("gtable").querySelectorAll("tr.pick").forEach((tr) => tr.onclick = () => { if (gs.cy) { const n = gs.cy.getElementById(tr.dataset.n); if (n.length) { n.emit("tap"); } } });
+  if (gs.cy) { gs.cy.destroy(); gs.cy = null; }
+  if (!window.cytoscape) { $("gmsg").innerHTML = '<div class="err">The graph library did not load (check your internet connection).</div>'; return; }
+  if (!nodes.length) return;
+  const tx = css("--text"), ln = css("--line"), hi = css("--high"), maxC = Math.max(1, ...edges.map((e) => e.data.count)), many = nodes.length > 45;
+  gs.cy = cytoscape({
+    container: $("ggraph"), elements: [...nodes, ...edges], wheelSensitivity: 0.25,
+    layout: $("glayout").value === "concentric" ? { name: "concentric", minNodeSpacing: 20, concentric: (n) => n.data("risk") + n.degree() } : $("glayout").value === "circle" ? { name: "circle" } : { name: "cose", animate: false, nodeRepulsion: () => 9000, idealEdgeLength: () => 70 },
+    style: [
+      { selector: "node", style: { label: (n) => (!many || n.data("risk") > 0 ? n.data("label") : ""), color: tx, "font-size": 10, "text-valign": "bottom", "text-margin-y": 4, "background-color": (n) => gColor(n.data()), width: (n) => 14 + Math.min(26, n.degree() * 3), height: (n) => 14 + Math.min(26, n.degree() * 3) } },
+      { selector: "node[risk > 0]", style: { "border-width": 4, "border-color": (n) => gColor(n.data()), "border-opacity": 0.3, "font-weight": "bold" } },
+      { selector: ":selected", style: { "border-width": 4, "border-color": tx, "border-opacity": 1 } },
+      { selector: "edge", style: { width: (e) => 1 + 5 * e.data("count") / maxC, "line-color": (e) => (e.data("failures") > 0 ? hi : ln), "target-arrow-color": (e) => (e.data("failures") > 0 ? hi : ln), "target-arrow-shape": "triangle", "curve-style": "bezier", opacity: 0.9 } },
+    ],
+  });
+  gs.cy.on("tap", "node", (ev) => showGNode(ev.target));
+  renderGTabs();
+}
+function renderGTabs() {
+  const d = gs.data, nodes = gs.shown || d.nodes;
+  const deg = {}; d.edges.forEach((e) => { deg[e.data.source] = (deg[e.data.source] || 0) + 1; deg[e.data.target] = (deg[e.data.target] || 0) + 1; });
+  $("gt-table").innerHTML = `<div class="scroll" style="max-height:480px"><table class="t"><tr><th>Node</th><th>Type</th><th>Risk</th><th>Connections</th></tr>${nodes.slice().sort((a, b) => b.data.risk - a.data.risk || (deg[b.data.id] || 0) - (deg[a.data.id] || 0)).map((n) => `<tr class="pick" data-n="${esc(n.data.id)}"><td class="mono"><b>${esc(n.data.id)}</b></td><td>${n.data.type === "user" ? "User" : "Computer"}</td><td>${n.data.risk ? `<b style="color:${LV[n.data.level]}">${n.data.risk}</b>` : '<span class="muted">0</span>'}</td><td>${deg[n.data.id] || 0}</td></tr>`).join("")}</table></div>`;
+  $("gt-table").querySelectorAll("tr.pick").forEach((tr) => tr.onclick = () => { setGTab("graph"); if (gs.cy) { const n = gs.cy.getElementById(tr.dataset.n); if (n.length) showGNode(n); } });
+  const nu = nodes.filter((n) => n.data.type === "user").length, nc = nodes.length - nu, fl = d.edges.filter((e) => e.data.failures > 0).length;
+  $("gt-schema").innerHTML = `<table class="t"><tr><th colspan="3">Node types</th></tr><tr><td><span class="sw" style="background:${css("--user")}"></span><b>User</b></td><td class="muted">id (like U12@DOM1), risk, level</td><td><b>${nu}</b> shown</td></tr>
+    <tr><td><span class="sw" style="background:${css("--pc")}"></span><b>Computer</b></td><td class="muted">id (like C586), risk, level</td><td><b>${nc}</b> shown</td></tr></table>
+    <table class="t" style="margin-top:12px"><tr><th colspan="3">Relationship</th></tr><tr><td><b>User &rarr; Computer</b></td><td class="muted">LOGGED_IN: <code>count</code> (logins), <code>failures</code> (failed logins)</td><td><b>${d.edges.length}</b> shown, <b>${fl}</b> with failures</td></tr></table>
+    <p class="muted" style="margin-top:12px">A node with a risk value belongs to an incident. Colour shows its level. The same schema is used in the Neo4j database: <code>(:User)-[:LOGGED_IN {count, failures}]-&gt;(:Computer)</code>.</p>`;
+}
+function setGTab(t) { document.querySelectorAll("#gtabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t)); ["graph", "table", "schema", "help"].forEach((k) => ($("gt-" + k).hidden = k !== t)); if (t === "graph" && gs.cy && gs.cy.resize) gs.cy.resize(); }
+document.querySelectorAll("#gtabs button").forEach((b) => b.onclick = () => setGTab(b.dataset.t));
+$("glinks").onchange = drawGraphPage; $("greset").onclick = () => loadGraphPage();
+const caseGet = () => { try { return JSON.parse(store("case") || "[]"); } catch (e) { return []; } };
+function renderCase() {
+  const c = caseGet(); $("caseN").textContent = c.length ? c.length + " item" + (c.length === 1 ? "" : "s") : "";
+  $("caseBox").innerHTML = c.length ? `<table class="t"><tr><th>Entity</th><th>Type</th><th>Risk</th><th></th></tr>${c.map((x) => `<tr><td class="mono"><b>${esc(x.id)}</b></td><td>${x.type === "user" ? "User" : "Computer"}</td><td>${x.risk || 0}</td><td><a style="color:var(--accent);cursor:pointer" data-rm="${esc(x.id)}">Remove</a></td></tr>`).join("")}</table>
+    <div class="row2"><button class="btn small" id="caseCsv">Export CSV</button><button class="btn small" id="caseClr">Clear case</button></div>` : '<div class="empty">Nothing yet. Click a node, then Add to case.</div>';
+  $("caseBox").querySelectorAll("[data-rm]").forEach((a) => a.onclick = () => { store("case", JSON.stringify(caseGet().filter((x) => x.id !== a.dataset.rm))); renderCase(); });
+  if ($("caseClr")) { $("caseClr").onclick = () => { store("case", "[]"); renderCase(); }; $("caseCsv").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([["entity,type,risk"].concat(c.map((x) => `${x.id},${x.type},${x.risk || 0}`)).join("\n")], { type: "text/csv" })); a.download = "case.csv"; a.click(); }; }
+}
+async function expandNode(n) {
+  const d = n.data(), msg = $("gmsg");
+  try {
+    const g = await api(`/graph/${encodeURIComponent(d.id)}?entity_type=${d.type}&max_nodes=25`);
+    const haveN = new Set(gs.data.nodes.map((x) => x.data.id)), haveE = new Set(gs.data.edges.map((x) => x.data.id));
+    g.nodes.forEach((x) => { if (!haveN.has(x.data.id)) gs.data.nodes.push({ data: { id: x.data.id, label: x.data.label, type: x.data.type, risk: 0, level: null, incident: null } }); });
+    g.edges.forEach((x) => { if (!haveE.has(x.data.id)) gs.data.edges.push({ data: { id: x.data.id, source: x.data.source, target: x.data.target, count: x.data.count, failures: x.data.failures } }); });
+    drawGraphPage();
+    const again = gs.cy && gs.cy.getElementById(d.id); if (again && again.length) showGNode(again);
+  } catch (e) { $("gside").insertAdjacentHTML("beforeend", `<div class="err" style="margin-top:8px">${esc(e.message)}</div>`); }
+}
+async function showGNode(n) {
+  const d = n.data(), side = $("gside");
+  if (gs.cy) { gs.cy.elements().unselect(); n.select(); }
+  const es = n.connectedEdges(), logins = es.reduce((a, e) => a + e.data("count"), 0), fails = es.reduce((a, e) => a + e.data("failures"), 0);
+  let head = `<h3 style="display:flex;justify-content:space-between;margin:0 0 8px"><span class="mono">${esc(d.label)}</span>${d.level ? `<span class="pill ${d.level}">${d.level}</span>` : ""}</h3>
+    <div class="kv"><span>Type</span><b>${d.type === "user" ? "User" : "Computer"}</b></div>${d.risk ? `<div class="kv"><span>Risk score</span><b style="color:${LV[d.level]}">${d.risk} / 100</b></div>` : ""}
+    <div class="kv"><span>Connections</span><b>${n.degree()}</b></div><div class="kv"><span>Logins shown</span><b>${fmt(logins)}</b></div><div class="kv"><span>Failed logins</span><b>${fmt(fails)}</b></div>`;
+  const inCase = caseGet().some((x) => x.id === d.id);
+  const tools = `<div class="row2"><button class="btn small" id="gExp">Expand neighbours</button><button class="btn small" id="gCase">${inCase ? "Remove from case" : "Add to case"}</button></div>`;
+  const wire = () => {
+    if ($("gExp")) $("gExp").onclick = () => expandNode(n);
+    if ($("gCase")) $("gCase").onclick = () => { const c = caseGet().filter((x) => x.id !== d.id); if (!inCase) c.push({ id: d.id, type: d.type, risk: d.risk }); store("case", JSON.stringify(c)); renderCase(); showGNode(n); };
+  };
+  side.innerHTML = head + (d.incident ? '<div class="muted" style="margin-top:8px">Loading...</div>' : '<div class="muted" style="margin-top:10px">No incident for this entity: it appears because it is connected to a risky one.</div>') + tools;
+  wire();
+  if (!d.incident) return;
+  try {
+    const inc = await api("/incidents/" + encodeURIComponent(d.incident));
+    if (side.querySelector(".mono") && side.querySelector(".mono").textContent !== d.label) return;
+    side.innerHTML = head + `<h4 style="margin:12px 0 4px">Why was this flagged?</h4>${inc.score_breakdown.map((b) => `<div class="sig"><div class="top"><span>${esc(b.title)}</span><span style="color:${LV[inc.level]}">+${b.points}</span></div></div>`).join("")}
+      <div class="row2">${inc.mitre.map((m) => `<span class="tag b" title="${esc(m.tactic)}">${esc(m.id)} ${esc(m.name)}</span>`).join("")}</div>
+      <div class="row2"><button class="btn" id="gOpen" style="background:var(--accent)">Open incident</button></div>` + tools;
+    wire(); $("gOpen").onclick = () => openIncident(inc.id);
+  } catch (e) { side.innerHTML = head + `<div class="err">${esc(e.message)}</div>`; }
+}
+["gtypes", "glayout", "grisk"].forEach((id) => $(id).onchange = drawGraphPage);
+$("gcopy").onclick = () => { try { navigator.clipboard.writeText($("gcypher").textContent); $("gcopy").textContent = "Copied"; setTimeout(() => ($("gcopy").textContent = "Copy"), 1200); } catch (e) { /* clipboard blocked */ } };
+const ST_COL = { Open: "#0078d4", Investigating: "#50b0f0", Resolved: "#8a8886", "False positive": "#c8c6c4" };
+function compact(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? (n / 1e3).toFixed(1) + "K" : fmt(n); }
+let bandSeq = 0;
+async function renderBand() {
+  if (!state.ov || !state.all) return;
+  const seq = ++bandSeq, hours = +(store("range") || 0);
+  let d;
+  try { d = await api("/band?hours=" + hours); } catch (e) { $("band").innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  if (seq !== bandSeq) return;
+  const ov = state.ov, ids = new Set(d.now.ids), inRange = state.all.filter((i) => ids.has(i.id));
+  state.rangeIds = hours > 0 ? ids : null;
+  renderBanner(); renderScoped(); renderLists(); setScopeNote(hours, d.label);
+  const counts = Object.fromEntries(STATUSES.map((x) => [x, 0])); inRange.forEach((i) => counts[statusOf(i.id)]++);
+  const n = d.now.incidents, pv = d.previous;
+  const arrow = (now, before, upBad) => {
+    if (!pv) return "";
+    const diff = now - before;
+    if (diff === 0) return '<span class="dl" style="color:var(--muted)">&#8594; 0</span>';
+    const bad = upBad ? diff > 0 : false, col = diff > 0 ? (upBad ? "var(--high)" : "var(--low)") : (upBad ? "var(--low)" : "var(--muted)");
+    return `<span class="dl" style="color:${col}" title="compared with the previous ${esc(d.label.toLowerCase().replace("last ", ""))}">${diff > 0 ? "&#8599;" : "&#8600;"} ${compact(Math.abs(diff))}</span>`;
+  };
+  const icon = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="#0078d4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+  $("band").innerHTML = `<div class="stat">${icon('<path d="M2 12h4l3-8 5 16 3-8h5"/>')}<div><b>${compact(d.now.events)} ${arrow(d.now.events, pv && pv.events, false)}</b><small>Login events</small></div></div>
+    <div class="stat">${icon('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 8v5M12 16v.5"/>')}<div><b>${fmt(d.now.alerts)} ${arrow(d.now.alerts, pv && pv.alerts, true)}</b><small>Alerts</small></div></div>
+    <div class="stat">${icon('<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="9" r="2.5"/><circle cx="9" cy="18" r="2.5"/><path d="M8 7l8 1.5M7 8l2 8M17 11l-6 6"/>')}<div><b>${fmt(n)} ${arrow(n, pv && pv.incidents, true)}</b><small>Incidents</small></div></div>
+    <div class="statusbar"><div class="ttl">Incidents by status</div><div class="sbar">${n ? STATUSES.map((x) => counts[x] ? `<i style="width:${counts[x] / n * 100}%;background:${ST_COL[x]}"></i>` : "").join("") : ""}</div>
+      <div class="slg">${STATUSES.map((x) => `<span style="--c:${ST_COL[x]}">${x} (${counts[x]})</span>`).join("")}</div></div>`;
+  $("rangeSel").value = String(hours);
+  $("rangeDates").textContent = `${d.from} to ${d.to}`;
+  $("dsTitle").textContent = "";
+}
+function setScopeNote(hours, label) {
+  document.querySelectorAll(".scope-note").forEach((el) => (el.textContent = hours > 0 ? "Showing: " + label.toLowerCase() : ""));
+}
+$("rangeSel").onchange = (e) => { store("range", e.target.value); renderBand(); };
+$("refresh").onclick = () => loadAll().catch((e) => { $("banner").innerHTML = `<div class="panel err">${esc(e.message)}</div>`; });
+/* ---------- the menu pages ---------- */
+const RULE_NAME = { failed_login_burst: "Failed-login burst", lateral_movement: "Lateral movement", off_hours: "Off-hours activity", shared_device: "Shared device", ml_anomaly: "ML anomaly" };
+function mhead(key, title, sub, extra) {
+  return `<div class="page-head"><div><div class="crumb"><a onclick="location.hash='dashboard'">Home</a> / ${esc(title)}</div><h1>${esc(title)}</h1><div class="muted">${sub}</div></div>${extra || ""}</div>`;
+}
+function barChart(items, opts) {
+  opts = opts || {}; const W = 640, H = 200, L = 40, B = 26, T = 10, n = items.length, pw = W - L - 6, ph = H - B - T, max = Math.max(1, ...items.map((i) => i.value)), bw = pw / n;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%"><g>${[0, .5, 1].map((f) => `<line x1="${L}" x2="${W - 6}" y1="${T + ph - f * ph}" y2="${T + ph - f * ph}" stroke="var(--grid)"/><text x="${L - 6}" y="${T + ph - f * ph + 4}" text-anchor="end">${compact(Math.round(max * f))}</text>`).join("")}
+    ${items.map((it, i) => { const h = it.value / max * ph; return `<rect x="${L + i * bw + bw * .15}" y="${T + ph - h}" width="${bw * .7}" height="${h}" fill="${it.color || "var(--accent)"}"><title>${esc(it.label)}: ${fmt(it.value)}</title></rect>${i % (opts.every || 1) === 0 ? `<text x="${L + i * bw + bw / 2}" y="${H - 8}" text-anchor="middle">${esc(it.label)}</text>` : ""}`; }).join("")}</g></svg>`;
+}
+function hbars(rows) {
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  return rows.map((r) => `<div class="m" style="display:grid;grid-template-columns:200px 1fr 44px;gap:10px;align-items:center;padding:5px 0"><span>${esc(r.label)}</span><div class="bar" style="height:10px;background:var(--grid)"><i style="display:block;height:100%;width:${r.value / max * 100}%;background:${r.color || "var(--accent)"}"></i></div><b style="text-align:right">${fmt(r.value)}</b></div>`).join("") || '<div class="empty">Nothing yet.</div>';
+}
+const MORE_ERR = (e) => `<div class="panel err">${esc(e.message)}</div>`;
+async function renderMore(key) {
+  const box = $("more"); box.innerHTML = '<div class="empty">Loading...</div>';
+  try { await ({ incidents: pgIncidents, reports: pgReports, users: pgUsers, hunting: pgHunting, events: pgEvents, start: pgStart, rules: pgRules, playbooks: pgPlaybooks, watchlists: pgWatchlists, mitre: pgMitre, notebooks: pgNotebooks, community: pgCommunity, workspace: pgWorkspace })[key](box); }
+  catch (e) { box.innerHTML = MORE_ERR(e); }
+}
+
+async function pgIncidents(box) {
+  const f = { q: "", level: "", status: "" };
+  const draw = () => {
+    const rows = state.all.filter((i) => (!f.q || i.entity.toLowerCase().includes(f.q.toLowerCase())) && (!f.level || i.level === f.level) && (!f.status || statusOf(i.id) === f.status));
+    $("incRows").innerHTML = rows.length ? `<table class="t"><tr><th>Entity</th><th>Level</th><th>Score</th><th>Rules</th><th>When</th><th>Status</th><th></th></tr>${rows.map((i) => `<tr class="pick"><td class="mono" onclick="openIncident('${esc(i.id)}')"><b>${esc(i.entity)}</b></td><td><span class="pill ${i.level}">${i.level}</span></td><td><b>${i.score}</b></td>
+      <td>${i.rules.map((r) => `<span class="tag b">${esc(RULE_NAME[r] || r)}</span> `).join("")}</td><td class="muted">${esc(i.when)}</td>
+      <td><select class="st" data-st="${esc(i.id)}">${STATUSES.map((x) => `<option${statusOf(i.id) === x ? " selected" : ""}>${x}</option>`).join("")}</select></td><td><a style="color:var(--accent);cursor:pointer" onclick="openIncident('${esc(i.id)}')">Open</a></td></tr>`).join("")}</table>` : '<div class="empty">No incidents match.</div>';
+    $("incCnt").textContent = `${rows.length} of ${state.all.length}`;
+    $("incRows").querySelectorAll("select.st").forEach((el) => el.onchange = () => store("status:" + el.dataset.st, el.value));
+  };
+  box.innerHTML = mhead("incidents", "Incidents", "Every incident the rules and the model found, highest score first.", '<a class="btn small" href="/export/excel" style="text-decoration:none">Export Excel report</a>') +
+    `<div class="panel"><div class="row2" style="margin:0 0 10px"><input class="sel" id="fq" placeholder="Search entity..." style="min-width:220px"><select class="sel" id="fl"><option value="">All levels</option><option>High</option><option>Medium</option><option>Low</option></select>
+      <select class="sel" id="fs"><option value="">All statuses</option>${STATUSES.map((x) => `<option>${x}</option>`).join("")}</select><span class="muted" id="incCnt"></span></div><div id="incRows" class="scroll" style="max-height:none"></div></div>`;
+  $("fq").oninput = (e) => { f.q = e.target.value; draw(); }; $("fl").onchange = (e) => { f.level = e.target.value; draw(); }; $("fs").onchange = (e) => { f.status = e.target.value; draw(); };
+  draw();
+}
+
+async function pgReports(box) {
+  const r = await api("/reports"), st = r.stats;
+  const lvl = ["High", "Medium", "Low"].map((l) => ({ label: l, value: st.by_level[l], color: LV[l] }));
+  const maxDay = Math.max(1, ...r.by_day.map((d) => d.High + d.Medium + d.Low)), W = 640, H = 200, L = 34, B = 26, T = 10, pw = W - L - 6, ph = H - B - T, bw = pw / Math.max(1, r.by_day.length);
+  const days = r.by_day.map((d, i) => { let y = T + ph, out = ""; ["Low", "Medium", "High"].forEach((l) => { const h = d[l] / maxDay * ph; y -= h; out += `<rect x="${L + i * bw + bw * .2}" y="${y}" width="${bw * .6}" height="${h}" fill="${LV[l]}"><title>Day ${d.day} ${l}: ${d[l]}</title></rect>`; }); return out + `<text x="${L + i * bw + bw / 2}" y="${H - 8}" text-anchor="middle">Day ${d.day}</text>`; }).join("");
+  const worst = Math.max(...r.hourly.map((h) => h.failed));
+  box.innerHTML = mhead("reports", "Dashboards", "Reports built from the loaded data. Everything here is also in the Excel report.", '<a class="btn small" href="/export/pdf" style="text-decoration:none;background:#fff;color:var(--accent);border:1px solid var(--accent);margin-right:8px">Export PDF summary</a><a class="btn small" href="/export/excel" style="text-decoration:none">Export Excel report</a>') +
+    `<div class="two"><div class="panel"><h2>Failed logins by hour of day <span class="sub">all days together; red = the busiest hours</span></h2>${barChart(r.hourly.map((h) => ({ label: String(h.hour).padStart(2, "0"), value: h.failed, color: h.failed >= worst * 0.8 && worst > 0 ? "var(--high)" : "var(--accent)" })), { every: 3 })}</div>
+      <div class="panel"><h2>Incidents by rule</h2>${hbars(Object.entries(st.by_rule).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ label: RULE_NAME[k] || k, value: v })))}<h2 style="margin-top:14px">Incidents by level</h2>${hbars(lvl)}</div></div>
+     <div class="two"><div class="panel"><h2>Incidents per day <span class="sub">stacked by level</span></h2><svg viewBox="0 0 ${W} ${H}" width="100%">${days}</svg>
+        <div class="legend">${["High", "Medium", "Low"].map((l) => `<span><i style="background:${LV[l]}"></i>${l}</span>`).join("")}</div></div>
+      <div class="panel"><h2>Top 5 risky users</h2><table class="t"><tr><th>User</th><th>Risk</th><th>Logins</th><th>Failed</th></tr>${r.top_users.map((u) => `<tr><td class="mono"><b>${esc(u.user)}</b></td><td><b style="color:${u.risk >= 45 ? "var(--high)" : u.risk >= 25 ? "var(--med)" : "inherit"}">${u.risk}</b></td><td>${fmt(u.logins)}</td><td>${fmt(u.failures)}</td></tr>`).join("")}</table></div></div>
+     <div class="panel"><h2>Exports</h2><div class="stepline"><span>Excel workbook (summary, incidents, top entities, rules, MITRE, hourly activity). A short PDF summary is also available.</span><a class="btn small" href="/export/excel" style="text-decoration:none">Export Excel</a></div>
+       <div class="stepline"><span>PostgreSQL reporting views for Power BI: <code>backend/views.sql</code></span><span class="muted">use <code>python backend/reports.py --apply-views</code></span></div>
+       <div class="stepline"><span>PDF summary and Power BI file</span><span class="tag y">not built yet</span></div></div>`;
+}
+
+async function pgUsers(box) {
+  let q = "";
+  box.innerHTML = mhead("users", "User analytics", "How each user behaves: logins, failures, computers reached and night-time activity.") +
+    '<div class="panel"><div class="row2" style="margin:0 0 10px"><input class="sel" id="uq" placeholder="Search user..." style="min-width:240px"><span class="muted" id="uCnt"></span></div><div id="uRows" class="scroll" style="max-height:none"></div></div>';
+  const load = async () => {
+    const d = await api("/users?limit=150&q=" + encodeURIComponent(q)), byEnt = Object.fromEntries(state.all.filter((i) => i.entity_type === "user").map((i) => [i.entity, i.id]));
+    $("uCnt").textContent = `showing ${d.rows.length} of ${fmt(d.total)} users`;
+    $("uRows").innerHTML = d.rows.length ? `<table class="t"><tr><th>User</th><th>Risk</th><th>Logins</th><th>Failed</th><th>Computers</th><th>Night logins</th><th></th></tr>${d.rows.map((u) => `<tr><td class="mono"><b>${esc(u.user)}</b>${wlOf(u.user).map((n) => ` <span class="tag y" title="On watchlist: ${esc(n)}">watch</span>`).join("")}</td><td>${u.risk ? `<b style="color:${u.risk >= 45 ? "var(--high)" : u.risk >= 25 ? "var(--med)" : "var(--low)"}">${u.risk}</b>` : '<span class="muted">0</span>'}</td><td>${fmt(u.logins)}</td><td>${fmt(u.failures)}</td><td>${u.computers}</td><td>${u.night}</td>
+      <td>${byEnt[u.user] ? `<a style="color:var(--accent);cursor:pointer" onclick="openIncident('${esc(byEnt[u.user])}')">Open incident</a>` : ""}</td></tr>`).join("")}</table>` : '<div class="empty">No users match.</div>';
+  };
+  let t; $("uq").oninput = (e) => { q = e.target.value.trim(); clearTimeout(t); t = setTimeout(() => load().catch((x) => ($("uRows").innerHTML = MORE_ERR(x))), 250); };
+  await load();
+}
+
+async function pgHunting(box) {
+  let mode = store("hunt_mode") === "advanced" ? "advanced" : "custom";
+  box.innerHTML = `<div class="page-head" style="margin-bottom:6px"><div><div class="crumb"><a onclick="location.hash='dashboard'">Home</a> / Hunting</div><h1>Hunting</h1></div></div>
+    <div class="tabs" id="hMode" style="margin-top:0"><button data-m="custom">Custom hunting</button><button data-m="advanced">Advanced hunting</button></div><div id="hBody"></div>`;
+  const show = async () => { store("hunt_mode", mode); box.querySelectorAll("#hMode button").forEach((b) => b.classList.toggle("on", b.dataset.m === mode)); const body = $("hBody"); body.innerHTML = ""; await (mode === "custom" ? pgCustomHunting(body) : pgAdvancedHunting(body)); };
+  box.querySelectorAll("#hMode button").forEach((b) => b.onclick = () => { mode = b.dataset.m; show(); });
+  await show();
+}
+const SCHEMA = [["Time", "int", "Seconds since the start of the data"], ["User", "string", "Account that starts the login"], ["SourceComputer", "string", "Computer the login starts from"], ["DestinationComputer", "string", "Computer being logged in to"], ["Result", "string", "Success or Fail"], ["Hour", "int", "Hour of day (0-23), derived from Time"]];
+const GROUP_LABEL = { user: "User", source: "SourceComputer", destination: "DestinationComputer", result: "Result", hour: "Hour", day: "Day" };
+async function pgAdvancedHunting(box) {
+  let view = "builder", bt = "results", out = null;
+  const f = { user: "", computer: "", result: "", group_by: "user", min_count: 1, hour_from: 0, hour_to: 24 };
+  const hist = () => { try { return JSON.parse(store("adv_hist") || "[]"); } catch (e) { return []; } };
+  const kql = () => { const w = []; if (f.user) w.push(`User contains "${f.user}"`); if (f.computer) w.push(`SourceComputer contains "${f.computer}" or DestinationComputer contains "${f.computer}"`); if (f.result) w.push(`Result == "${f.result}"`); if (+f.hour_from !== 0 || +f.hour_to !== 24) w.push(`Hour >= ${f.hour_from} and Hour < ${f.hour_to}`);
+    return "LoginEvents" + (w.length ? "\n| where " + w.join("\n    and ") : "") + `\n| summarize Events = count(), Failed = countif(Result == "Fail"), Computers = dcount(DestinationComputer) by ${GROUP_LABEL[f.group_by]}` + (+f.min_count > 1 ? `\n| where Events >= ${f.min_count}` : "") + "\n| sort by Events desc"; };
+  const draw = () => {
+    box.innerHTML = `<div class="tabs" id="aTabs" style="margin-top:0"><button data-v="builder">&lt;/&gt; Query builder</button><button data-v="graph">&#9737; Hunting graph</button></div><div id="aBody"></div>`;
+    box.querySelectorAll("#aTabs button").forEach((b) => { b.classList.toggle("on", b.dataset.v === view); b.onclick = () => { view = b.dataset.v; draw(); }; });
+    view === "builder" ? builder() : graphView();
+  };
+  const builder = () => {
+    $("aBody").innerHTML = `<div style="display:grid;grid-template-columns:230px 1fr;gap:12px;align-items:start">
+      <div class="panel" style="margin:0"><h2 style="font-size:14px">Schema</h2><div style="font-weight:600;margin-bottom:6px">&#9638; LoginEvents</div>${SCHEMA.map((c) => `<div style="padding:5px 0 5px 14px;border-top:1px solid var(--line)" title="${esc(c[2])}"><span class="mono">${c[0]}</span> <span class="muted" style="float:right;font-size:11.5px">${c[1]}</span></div>`).join("")}</div>
+      <div><div class="panel" style="margin:0 0 12px"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+        <label class="muted">User contains<br><input class="sel" id="aU" value="${esc(f.user)}" style="width:150px"></label>
+        <label class="muted">Computer contains<br><input class="sel" id="aC" value="${esc(f.computer)}" style="width:140px"></label>
+        <label class="muted">Result<br><select class="sel" id="aR"><option value="">Any</option><option${f.result === "Success" ? " selected" : ""}>Success</option><option${f.result === "Fail" ? " selected" : ""}>Fail</option></select></label>
+        <label class="muted">Hour from<br><input class="sel" id="aH1" type="number" min="0" max="24" value="${f.hour_from}" style="width:70px"></label>
+        <label class="muted">to<br><input class="sel" id="aH2" type="number" min="0" max="24" value="${f.hour_to}" style="width:70px"></label>
+        <label class="muted">Group by<br><select class="sel" id="aG">${Object.entries(GROUP_LABEL).map(([k, v]) => `<option value="${k}"${f.group_by === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+        <label class="muted">Min events<br><input class="sel" id="aM" type="number" min="1" value="${f.min_count}" style="width:80px"></label>
+        <button class="btn" id="aRun" style="background:var(--accent)">&#9654; Run query</button></div>
+        <div class="muted" style="margin:12px 0 4px;font-size:12px">EQUIVALENT QUERY</div><pre id="aKql" class="mono" style="margin:0;padding:10px;background:var(--panel2);border:1px solid var(--line);border-radius:3px;white-space:pre-wrap">${esc(kql())}</pre></div>
+      <div class="tabs" id="aBt"><button data-b="results">Results</button><button data-b="history">Query history</button><button data-b="start">Getting started</button></div>
+      <div class="panel" id="aOut" style="margin:0"></div></div></div>`;
+    box.querySelectorAll("#aBt button").forEach((b) => { b.classList.toggle("on", b.dataset.b === bt); b.onclick = () => { bt = b.dataset.b; builder(); }; });
+    const read = () => { f.user = $("aU").value.trim(); f.computer = $("aC").value.trim(); f.result = $("aR").value; f.group_by = $("aG").value; f.min_count = Math.max(1, +$("aM").value || 1); f.hour_from = Math.min(24, Math.max(0, +$("aH1").value || 0)); f.hour_to = Math.min(24, Math.max(0, $("aH2").value === "" ? 24 : +$("aH2").value)); };
+    ["aU", "aC", "aR", "aG", "aM", "aH1", "aH2"].forEach((id) => { $(id).oninput = $(id).onchange = () => { read(); $("aKql").textContent = kql(); }; });
+    ["aU", "aC"].forEach((id) => $(id).onkeydown = (e) => { if (e.key === "Enter") $("aRun").click(); });
+    $("aRun").onclick = async () => { read(); bt = "results"; const t0 = performance.now(); try { out = await api(`/hunt/aggregate?user=${encodeURIComponent(f.user)}&computer=${encodeURIComponent(f.computer)}&result=${f.result}&group_by=${f.group_by}&min_count=${f.min_count}&hour_from=${f.hour_from}&hour_to=${f.hour_to}`); out.err = null; } catch (e) { out = { err: e.message }; }
+      const h = hist(); h.unshift({ at: new Date().toLocaleTimeString(), q: kql(), ms: Math.round(performance.now() - t0), state: out.err ? "Failed" : "Completed", f: { ...f } }); store("adv_hist", JSON.stringify(h.slice(0, 15))); builder(); };
+    const o = $("aOut");
+    if (bt === "history") { const h = hist(); o.innerHTML = h.length ? `<div class="muted" style="margin-bottom:8px">${h.length} items</div><table class="t"><tr><th>Time</th><th>Query</th><th>Query time</th><th>State</th><th></th></tr>${h.map((x, i) => `<tr><td class="muted">${esc(x.at)}</td><td class="mono" style="white-space:pre-wrap;font-size:12px">${esc(x.q.replace(/\n/g, " "))}</td><td>${x.ms} ms</td><td>${x.state === "Failed" ? '<span class="tag r">Failed</span>' : '<span class="tag g">Completed</span>'}</td><td><a data-hh="${i}" style="color:var(--accent);cursor:pointer;font-weight:600">Load</a></td></tr>`).join("")}</table>` : '<div class="empty">No data available. Run a query first.</div>'; o.querySelectorAll("[data-hh]").forEach((a) => a.onclick = () => { Object.assign(f, hist()[+a.dataset.hh].f); bt = "results"; builder(); }); }
+    else if (bt === "start") o.innerHTML = `<h2>Getting started</h2><div class="muted" style="line-height:1.6">Advanced hunting lets you ask your own questions of the login data.<br>1. Filter the <b>LoginEvents</b> table by user, computer, result or time of day.<br>2. Choose how to <b>group</b> the matches (by user, computer, result, hour or day).<br>3. Set a minimum number of events to hide the noise, then press <b>Run query</b>.<br>The query text under the filters shows exactly what is being asked, so you can learn the Kusto (KQL) style used by Microsoft Sentinel. Use the <b>Hunting graph</b> tab to explore ready-made scenarios as a graph.</div>`;
+    else if (!out) o.innerHTML = '<div class="empty">Set your filters and press Run query to see results here.</div>';
+    else if (out.err) o.innerHTML = `<div class="panel err">${esc(out.err)}</div>`;
+    else o.innerHTML = `<div class="muted" style="margin-bottom:8px">${fmt(out.matched)} events matched, ${fmt(out.total)} groups${out.total > out.rows.length ? ", showing " + out.rows.length : ""}</div>` + (out.rows.length ? `<table class="t"><tr><th>${GROUP_LABEL[out.group_by]}</th><th>Events</th><th>Failed</th><th>Users</th><th>Computers</th><th>First seen</th><th>Last seen</th></tr>${out.rows.map((r) => `<tr><td class="mono"><b>${esc(r.key)}</b></td><td><b>${fmt(r.events)}</b></td><td>${r.failed ? `<span style="color:var(--high);font-weight:600">${fmt(r.failed)}</span>` : 0}</td><td>${r.users}</td><td>${r.computers}</td><td class="muted">${esc(r.first)}</td><td class="muted">${esc(r.last)}</td></tr>`).join("")}</table>` : '<div class="empty">No results.</div>');
+  };
+  const hg = { cy: null, res: null, sc: null, list: null, tac: "All", q: "" };
+  const graphView = async () => {
+    $("aBody").innerHTML = `<div class="panel" style="margin:0"><div class="row2" style="margin:0 0 10px"><button class="btn" id="hgPick" style="background:var(--accent)">Search with predefined scenarios</button><span class="muted" id="hgSel">${hg.res ? "Selected scenario: <b>" + esc(hg.res.title) + "</b>" : ""}</span></div>
+      <div id="hgNote" class="muted" style="margin-bottom:8px">${hg.res ? esc(hg.res.note) : ""}</div>
+      <div id="hgCy" style="height:480px;border:1px solid var(--line);border-radius:3px;background:var(--panel2);position:relative">${hg.res ? "" : '<div class="empty" style="padding-top:150px"><b style="font-size:17px;color:var(--text)">Hunt for threats using the graph</b><br>Uncover threats using predefined scenarios that display results in an interactive graph.<br>Explore relationships between users and computers, then click a node to see its details.</div>'}</div>
+      <div id="hgInfo" class="muted" style="margin-top:8px;min-height:20px"></div>
+      <div class="muted" style="margin-top:6px;font-size:12px"><span style="color:#0f6cbd">&#9679;</span> user &nbsp; <span style="color:#6b7280">&#9632;</span> computer &nbsp; <span style="color:#d13438">&#9679;</span> has failed logins &nbsp; Line thickness = number of logins</div></div><div id="hgDrawer"></div>`;
+    $("hgPick").onclick = openPicker;
+    if (hg.res) paint();
+  };
+  const paint = () => {
+    const g = hg.res; if (hg.cy) { hg.cy.destroy(); hg.cy = null; }
+    if (!g.nodes.length) { $("hgCy").innerHTML = '<div class="empty" style="padding-top:150px">No data for this scenario.</div>'; return; }
+    if (typeof cytoscape === "undefined") { $("hgCy").innerHTML = '<div class="empty" style="padding-top:150px">The graph library could not be loaded. Check your internet connection.</div>'; return; }
+    const mx = Math.max(1, ...g.edges.map((e) => e.n));
+    hg.cy = cytoscape({ container: $("hgCy"), elements: [...g.nodes.map((n) => ({ data: { ...n } })), ...g.edges.map((e, i) => ({ data: { id: "e" + i, source: e.source, target: e.target, w: 1 + 5 * e.n / mx, n: e.n, failed: e.failed } }))],
+      style: [{ selector: "node", style: { label: "data(label)", "font-size": 11, "text-valign": "bottom", "text-margin-y": 4, "background-color": "#0f6cbd", width: 26, height: 26, color: "#333" } },
+        { selector: 'node[type="computer"]', style: { shape: "round-rectangle", "background-color": "#6b7280" } },
+        { selector: "node[failed > 0]", style: { "border-width": 3, "border-color": "#d13438" } },
+        { selector: "edge", style: { width: "data(w)", "line-color": "#b8c1cc", "curve-style": "bezier", opacity: .85 } }, { selector: "edge[failed > 0]", style: { "line-color": "#e6a1a3" } },
+        { selector: ":selected", style: { "overlay-color": "#0f6cbd", "overlay-opacity": .2 } }],
+      layout: { name: "cose", animate: false, padding: 30 } });
+    hg.cy.on("tap", "node", (ev) => { const d = ev.target.data(); $("hgInfo").innerHTML = `<b>${esc(d.label)}</b> (${d.type}): ${fmt(d.events)} logins in this graph, ${fmt(d.failed)} failed. ${d.type === "user" ? `<a style="cursor:pointer;color:var(--accent)" id="hgGo">Open in Graph investigation</a>` : ""}`; if ($("hgGo")) $("hgGo").onclick = () => { location.hash = "graph"; }; });
+  };
+  const openPicker = async () => {
+    try { hg.list = hg.list || await api("/hunt/scenarios"); } catch (e) { $("hgNote").innerHTML = MORE_ERR(e); return; }
+    const tacs = ["All", ...new Set(hg.list.map((x) => x.tactic))];
+    const d = $("hgDrawer");
+    const render = () => { const L = hg.list.filter((x) => (hg.tac === "All" || x.tactic === hg.tac) && (!hg.q || (x.title + x.text).toLowerCase().includes(hg.q)));
+      d.innerHTML = `<div style="position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50" id="hgBg"></div><div style="position:fixed;top:0;right:0;bottom:0;width:min(520px,95vw);background:var(--panel);z-index:51;padding:20px;overflow:auto;box-shadow:-4px 0 20px rgba(0,0,0,.2)"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Select a scenario</h2><a id="hgX" style="cursor:pointer;font-size:22px">&times;</a></div>
+        <input class="sel" id="hgQ" placeholder="Search scenarios" value="${esc(hg.q)}" style="width:100%;margin:12px 0;box-sizing:border-box"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${tacs.map((t) => `<button class="btn small" data-tc="${t}" style="${t === hg.tac ? "background:var(--accent);color:#fff" : ""}">${t}</button>`).join("")}</div>
+        ${L.map((x) => `<div class="panel" style="margin:0 0 10px;cursor:pointer" data-sc="${x.id}"><b>${esc(x.title)}</b><div class="muted" style="font-size:12.5px;margin-top:3px">${esc(x.text)}</div><div style="margin-top:6px"><span class="tag b">${esc(x.tactic)}</span></div></div>`).join("") || '<div class="empty">No scenarios match.</div>'}</div>`;
+      $("hgX").onclick = $("hgBg").onclick = () => (d.innerHTML = "");
+      $("hgQ").oninput = (e) => { hg.q = e.target.value.toLowerCase(); render(); $("hgQ").focus(); $("hgQ").setSelectionRange(99, 99); };
+      d.querySelectorAll("[data-tc]").forEach((b) => b.onclick = () => { hg.tac = b.dataset.tc; render(); });
+      d.querySelectorAll("[data-sc]").forEach((c) => c.onclick = () => choose(hg.list.find((x) => x.id === c.dataset.sc))); };
+    render();
+  };
+  const choose = async (sc) => {
+    let a = "", b = "";
+    if (sc.params.length) { a = (prompt(sc.params.length === 2 ? "First user (for example U1@DOM1):" : "User (for example U1@DOM1):") || "").trim(); if (!a) return; if (sc.params.length === 2) { b = (prompt("Second user:") || "").trim(); if (!b) return; } }
+    $("hgDrawer").innerHTML = ""; $("hgNote").textContent = "Loading...";
+    try { hg.res = await api(`/hunt/scenario?id=${sc.id}&a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`); } catch (e) { $("hgNote").innerHTML = MORE_ERR(e); return; }
+    graphView();
+  };
+  draw();
+}
+
+const HUNT_QUERIES = [
+  { id: "failed", title: "Users with many failed logins", tactic: "Credential Access", tech: "T1110", kind: "hunt" },
+  { id: "computers", title: "Users reaching many computers in one day", tactic: "Lateral Movement", tech: "T1021", kind: "hunt" },
+  { id: "night", title: "Users with night-time logins", tactic: "Initial Access", tech: "T1078", kind: "hunt" },
+  { id: "shared", title: "Computers used by many different users", tactic: "Initial Access", tech: "T1078", kind: "hunt" },
+  { id: "spikes", title: "Hours with a spike in failed logins", tactic: "Credential Access", tech: "T1110", kind: "spikes" },
+  { id: "forecast", title: "Expected failed logins, next 24 hours", tactic: "Credential Access", tech: "T1110", kind: "forecast" },
+];
+async function pgCustomHunting(box) {
+  const res = {}, stars = (() => { try { return new Set(JSON.parse(store("hunt_stars") || "[]")); } catch (e) { return new Set(); } })();
+  let tab = "queries", tactic = "", q = "", open = null;
+  const saveStars = () => store("hunt_stars", JSON.stringify([...stars]));
+  const tactics = [...new Set(MITRE_MATRIX.map((t) => t[0]))];
+  const run = async (id, threshold) => {
+    const def = HUNT_QUERIES.find((x) => x.id === id);
+    if (def.kind === "spikes") { const sp = await api("/spikes"); res[id] = { count: sp.spikes.length, sp }; }
+    else if (def.kind === "forecast") { const fc = await api("/forecast"); res[id] = { count: fc.ok ? Math.round(fc.total_expected) : 0, fc }; }
+    else { const d = await api("/hunt?kind=" + id + (threshold ? "&threshold=" + threshold : "")); res[id] = { count: d.total, d }; }
+  };
+  const detail = () => {
+    if (!open) return '<div class="empty">Press Run on a query to see its results here.</div>';
+    const def = HUNT_QUERIES.find((x) => x.id === open), r = res[open];
+    if (!r) return '<div class="muted">Running...</div>';
+    if (def.kind === "forecast") { const fc = r.fc;
+      if (!fc.ok) return `<h2>${esc(def.title)}</h2><div class="empty">${esc(fc.reason)}</div>`;
+      return `<h2>${esc(def.title)} <span class="sub">average of the same clock hour over ${fc.days} days; about ${fmt(Math.round(fc.total_expected))} failures expected in total</span></h2>
+        ${barChart(fc.hours.map((x) => ({ label: x.when + " (up to " + x.upper + ")", value: x.expected, color: x.hour === fc.peak.hour ? "var(--med)" : "var(--accent)" })), { every: 4 })}
+        <div class="muted" style="margin:6px 0">Busiest expected hour: <b>${esc(fc.peak.when)}</b>, about ${fc.peak.expected} failures. Treat more than the upper limit (average + ${fc.k} standard deviations, shown on hover) as unusual.</div>
+        <table class="t"><tr><th>Hour</th><th>Expected failed logins</th><th>Upper limit</th></tr>${[...fc.hours].sort((a, b) => b.expected - a.expected).slice(0, 8).map((x) => `<tr><td class="mono"><b>${esc(x.when)}</b></td><td>${x.expected}</td><td class="muted">${x.upper}</td></tr>`).join("")}</table>`; }
+    if (def.kind === "spikes") { const sp = r.sp, hi = new Set(sp.spikes.map((x) => x.hour - sp.first_hour));
+      return `<h2>${esc(def.title)} <span class="sub">z-score ${sp.z} or more, at least ${sp.min_failed} failures; each hour compared with the same hour on other days</span></h2>
+        ${sp.series.length ? barChart(sp.series.map((v, i) => ({ label: "h" + (sp.first_hour + i), value: v, color: hi.has(i) ? "var(--high)" : "var(--accent)" })), { every: 12 }) : ""}
+        ${sp.spikes.length ? `<table class="t"><tr><th>Hour</th><th>Failed logins</th><th>Usual for that hour</th><th>z-score</th></tr>${sp.spikes.map((x) => `<tr><td class="mono"><b>${esc(x.when)}</b></td><td><b>${fmt(x.failed)}</b></td><td>${x.usual ?? "-"}</td><td><b style="color:var(--high)">${x.z}</b></td></tr>`).join("")}</table>` : '<div class="empty">No spikes found.</div>'}`; }
+    const d = r.d;
+    return `<h2>${esc(def.title)} <span class="sub">${fmt(d.total)} found${d.total > d.rows.length ? ", showing " + d.rows.length : ""}</span></h2><div class="muted" style="margin-bottom:8px">${esc(d.text)}</div>
+      <div class="row2" style="margin:0 0 8px"><label>Show those with at least <input class="sel" id="hth" type="number" min="1" value="${d.threshold}" style="width:90px"> ${esc(d.unit)}</label><button class="btn small" id="hrun">Run again</button></div>
+      ${d.rows.length ? `<table class="t"><tr><th>${esc(d.entity)}</th><th>${esc(d.unit)}</th><th>First seen</th><th>Last seen</th></tr>${d.rows.map((x) => `<tr><td class="mono"><b>${esc(x.entity)}</b></td><td><b>${fmt(x.count)}</b></td><td class="muted">${esc(x.first)}</td><td class="muted">${esc(x.last)}</td></tr>`).join("")}</table>` : '<div class="empty">Nothing found at this level.</div>'}`;
+  };
+  const draw = () => {
+    const ran = Object.keys(res).length, total = Object.values(res).reduce((a, r) => a + r.count, 0);
+    const list = HUNT_QUERIES.filter((x) => (tab === "queries" || stars.has(x.id)) && (!tactic || x.tactic === tactic) && (!q || x.title.toLowerCase().includes(q)));
+    box.innerHTML = `<div class="cmd" style="margin-bottom:10px"><button id="hRef">&#8635; Refresh</button><button id="hAll">&#9654; Run all queries</button></div>
+            <div class="panel band" style="margin-bottom:12px"><div class="stat"><div><b>${HUNT_QUERIES.length} / ${HUNT_QUERIES.length}</b><small>ACTIVE / TOTAL QUERIES</small></div></div><div class="stat"><div><b>${fmt(total)} / ${ran}</b><small>RESULT COUNT / QUERIES RUN</small></div></div><div class="stat"><div><b>${stars.size}</b><small>MY BOOKMARKS</small></div></div></div>
+      <div class="tabs" id="hTabs"><button data-t="queries" class="${tab === "queries" ? "on" : ""}">Queries</button><button data-t="bookmarks" class="${tab === "bookmarks" ? "on" : ""}">Bookmarks</button></div>
+      <div class="panel" style="margin-bottom:12px">
+        <div class="tstrip">${tactics.map((t) => `<button class="${tactic === t ? "on" : ""}" data-tac="${esc(t)}"><b>${HUNT_QUERIES.filter((x) => x.tactic === t).length}</b><small>${esc(t)}</small></button>`).join("")}</div>
+        <div class="row2" style="margin:10px 0"><input class="sel" id="hQ" placeholder="Search queries" value="${esc(q)}" style="width:260px">${tactic ? `<span class="tag b">Tactic: ${esc(tactic)} <a id="hClr" style="cursor:pointer">&times;</a></span>` : ""}</div>
+        ${list.length ? `<table class="t"><tr><th></th><th>Query</th><th>Provider</th><th>Data source</th><th>Results</th><th>Tactic</th><th>Technique</th><th></th></tr>${list.map((x) => `<tr class="${open === x.id ? "pick" : ""}"><td><a data-star="${x.id}" style="cursor:pointer;font-size:16px;color:${stars.has(x.id) ? "var(--med)" : "var(--muted)"}">${stars.has(x.id) ? "&#9733;" : "&#9734;"}</a></td><td><b>${esc(x.title)}</b></td><td>Sentinel Graph</td><td>Login logs</td><td>${res[x.id] ? "<b>" + fmt(res[x.id].count) + "</b>" : '<span class="muted">--</span>'}</td><td>${esc(x.tactic)}</td><td class="mono">${x.tech}</td><td><a data-run="${x.id}" style="color:var(--accent);cursor:pointer;font-weight:600">Run</a></td></tr>`).join("")}</table>` : `<div class="empty">${tab === "bookmarks" ? "No bookmarks yet. Click the star next to a query." : "No queries match."}</div>`}
+      </div><div class="panel" id="hDetail">${detail()}</div>`;
+    $("hTabs").querySelectorAll("button").forEach((b) => b.onclick = () => { tab = b.dataset.t; draw(); });
+    box.querySelectorAll("[data-tac]").forEach((b) => b.onclick = () => { tactic = tactic === b.dataset.tac ? "" : b.dataset.tac; draw(); });
+    if ($("hClr")) $("hClr").onclick = () => { tactic = ""; draw(); };
+    $("hQ").oninput = (e) => { q = e.target.value.toLowerCase(); const pos = e.target.selectionStart; draw(); $("hQ").focus(); $("hQ").setSelectionRange(pos, pos); };
+    box.querySelectorAll("[data-star]").forEach((a) => a.onclick = () => { const id = a.dataset.star; stars.has(id) ? stars.delete(id) : stars.add(id); saveStars(); draw(); });
+    const go = async (id, th) => { open = id; delete res[id]; draw(); try { await run(id, th); } catch (e) { $("hDetail").innerHTML = MORE_ERR(e); return; } draw(); $("hDetail").scrollIntoView({ behavior: "smooth", block: "nearest" }); };
+    box.querySelectorAll("[data-run]").forEach((a) => a.onclick = () => go(a.dataset.run));
+    if ($("hrun")) $("hrun").onclick = () => go(open, +$("hth").value || undefined);
+    $("hRef").onclick = () => { for (const k of Object.keys(res)) delete res[k]; draw(); };
+    $("hAll").onclick = async () => { for (const x of HUNT_QUERIES) { try { await run(x.id); } catch (e) { /* skip */ } } open = open || HUNT_QUERIES[0].id; draw(); };
+  };
+  draw();
+}
+
+const LOG_QUERIES = [
+  { id: "all", cat: "Authentication", title: "All login events", text: "Every cleaned login event, oldest first.", f: {} },
+  { id: "fail", cat: "Authentication", title: "Failed logins", text: "Only the attempts that did not succeed. Start here when hunting password guessing.", f: { result: "Fail" } },
+  { id: "ok", cat: "Authentication", title: "Successful logins", text: "Only the logins that worked.", f: { result: "Success" } },
+  { id: "user", cat: "Investigation", title: "Activity of one user", text: "Everything a single account did. Type the user name in the editor.", f: { user: "" }, focus: "eu" },
+  { id: "pc", cat: "Investigation", title: "Activity on one computer", text: "Every login from or to one computer. Type the computer name in the editor.", f: { computer: "" }, focus: "ec" },
+  { id: "userfail", cat: "Investigation", title: "Failed logins of one user", text: "Failed attempts for one account, the usual first check on an alert.", f: { user: "", result: "Fail" }, focus: "eu" },
+];
+async function pgEvents(box) {
+  const N = 50; let f = { user: "", computer: "", result: "", offset: 0 }, cat = "All queries", q = "", tab = "gallery", ran = false;
+  const recent = () => { try { return JSON.parse(store("log_recent") || "[]"); } catch (e) { return []; } };
+  const cats = ["All queries", "Authentication", "Investigation"];
+  const sel = () => ({ user: $("eu").value.trim(), computer: $("ec").value.trim(), result: $("er").value });
+  const gallery = () => {
+    const list = LOG_QUERIES.filter((x) => (cat === "All queries" || x.cat === cat) && (!q || (x.title + x.text).toLowerCase().includes(q)));
+    return `<div class="row2" style="margin:0 0 12px"><input class="sel" id="lq" placeholder="Search queries" value="${esc(q)}" style="width:260px"></div>
+      <div style="display:flex;gap:18px;align-items:flex-start"><div style="min-width:170px">${cats.map((c) => `<div><a data-cat="${c}" style="display:block;padding:7px 10px;cursor:pointer;border-left:3px solid ${c === cat ? "var(--accent)" : "transparent"};${c === cat ? "font-weight:600;background:var(--accent-bg)" : ""}">${c} <span class="muted">(${LOG_QUERIES.filter((x) => c === "All queries" || x.cat === c).length})</span></a></div>`).join("")}</div>
+      <div style="flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px">${list.map((x) => `<div class="panel" style="margin:0"><div class="muted" style="font-size:11.5px;text-transform:uppercase;letter-spacing:.4px">${x.cat}</div><h2 style="margin:4px 0 6px;font-size:16px">${esc(x.title)}</h2><div class="muted" style="min-height:48px">${esc(x.text)}</div><div class="row2" style="margin:10px 0 0"><button class="btn small" data-qrun="${x.id}" style="background:var(--accent);color:#fff;border-color:var(--accent)">Run</button><button class="btn small" data-qload="${x.id}">Load to editor</button></div></div>`).join("") || '<div class="empty">No queries match.</div>'}</div></div>`;
+  };
+  const draw = () => {
+    box.innerHTML = mhead("events", "Logs", "Pick a ready-made query, or write your own filter in the editor.") +
+      `<div class="panel" style="margin-bottom:12px"><div class="row2" style="margin:0 0 10px"><b>Query editor</b><input class="sel" id="eu" placeholder="User" value="${esc(f.user)}" style="width:170px"><input class="sel" id="ec" placeholder="Computer" value="${esc(f.computer)}" style="width:150px"><select class="sel" id="er"><option value="">Any result</option><option value="Success"${f.result === "Success" ? " selected" : ""}>Success</option><option value="Fail"${f.result === "Fail" ? " selected" : ""}>Fail</option></select>
+        <button class="btn" id="es" style="background:var(--accent);color:#fff;border-color:var(--accent)">&#9654; Run</button><button class="btn small" id="ecl">Clear</button><span class="muted" id="eCnt"></span></div>
+        <div id="eOut" ${ran ? "" : "hidden"}><div id="eRows" class="scroll" style="max-height:none"></div><div class="row2"><button class="btn small" id="ep">&larr; Previous</button><button class="btn small" id="en">Next &rarr;</button><button class="btn small" id="ecsv">Download this page (CSV)</button></div></div></div>
+      <div class="tabs" id="eTabs"><button data-t="gallery" class="${tab === "gallery" ? "on" : ""}">Queries</button><button data-t="recent" class="${tab === "recent" ? "on" : ""}">Recent</button></div>
+      <div class="panel" id="eGal">${tab === "gallery" ? gallery() : (recent().length ? `<table class="t"><tr><th>Query</th><th>Run at</th><th></th></tr>${recent().map((r, i) => `<tr><td><b>${esc(r.label)}</b></td><td class="muted">${esc(r.at)}</td><td><a data-rr="${i}" style="color:var(--accent);cursor:pointer;font-weight:600">Run again</a></td></tr>`).join("")}</table>` : '<div class="empty">Nothing run yet.</div>')}</div>`;
+    wire();
+  };
+  let last = [];
+  const load = async () => {
+    const d = await api(`/events?user=${encodeURIComponent(f.user)}&computer=${encodeURIComponent(f.computer)}&result=${f.result}&limit=${N}&offset=${f.offset}`);
+    last = d.rows; $("eCnt").textContent = d.total ? `${fmt(f.offset + 1)}-${fmt(f.offset + d.shown)} of ${fmt(d.total)}` : "no rows";
+    $("ep").disabled = f.offset === 0; $("en").disabled = f.offset + d.shown >= d.total;
+    $("eRows").innerHTML = d.rows.length ? `<table class="t"><tr><th>Time</th><th>User</th><th>From</th><th>To</th><th>Result</th></tr>${d.rows.map((r) => `<tr><td class="mono">${esc(r.clock)}</td><td>${esc(r.user)}</td><td class="mono">${esc(r.from)}</td><td class="mono">${esc(r.to)}</td><td>${r.result === "Fail" ? '<span class="tag r">Fail</span>' : '<span class="tag g">Success</span>'}</td></tr>`).join("")}</table>` : '<div class="empty">No events match.</div>';
+  };
+  const run = async (label) => {
+    ran = true; f.offset = 0; $("eOut").hidden = false;
+    const r = recent().filter((x) => x.label !== label); r.unshift({ label, at: new Date().toLocaleTimeString(), f: { user: f.user, computer: f.computer, result: f.result } }); store("log_recent", JSON.stringify(r.slice(0, 10)));
+    try { await load(); } catch (e) { $("eRows").innerHTML = MORE_ERR(e); }
+  };
+  const desc = () => [f.user && "user " + f.user, f.computer && "computer " + f.computer, f.result && f.result].filter(Boolean).join(", ") || "All login events";
+  const wire = () => {
+    $("es").onclick = () => { Object.assign(f, sel()); run(desc()); };
+    $("ecl").onclick = () => { f = { user: "", computer: "", result: "", offset: 0 }; ran = false; draw(); };
+    ["eu", "ec"].forEach((id) => $(id).onkeydown = (e) => { if (e.key === "Enter") $("es").click(); });
+    $("ep").onclick = async () => { f.offset = Math.max(0, f.offset - N); await load(); }; $("en").onclick = async () => { f.offset += N; await load(); };
+    $("ecsv").onclick = () => { const c = "time,user,from,to,result\n" + last.map((r) => [r.clock, r.user, r.from, r.to, r.result].map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([c], { type: "text/csv" })); a.download = "logs.csv"; a.click(); };
+    $("eTabs").querySelectorAll("button").forEach((b) => b.onclick = () => { Object.assign(f, sel()); tab = b.dataset.t; draw(); });
+    if ($("lq")) $("lq").oninput = (e) => { q = e.target.value.toLowerCase(); const pos = e.target.selectionStart; $("eGal").innerHTML = gallery(); wireGal(); $("lq").focus(); $("lq").setSelectionRange(pos, pos);  };
+    wireGal();
+    box.querySelectorAll("[data-rr]").forEach((a) => a.onclick = () => { const r = recent()[+a.dataset.rr]; f = { ...r.f, offset: 0 }; draw(); run(r.label); });
+  };
+  const wireGal = () => {
+    box.querySelectorAll("[data-cat]").forEach((a) => a.onclick = () => { Object.assign(f, sel()); cat = a.dataset.cat; draw(); });
+    const pick = async (id, go) => { const x = LOG_QUERIES.find((y) => y.id === id); f = { user: "", computer: "", result: "", offset: 0, ...x.f }; ran = ran && go; draw(); window.scrollTo({ top: 0, behavior: "smooth" }); if (go && !x.focus) { await run(x.title); } else { const el = $(x.focus || "eu"); if (el) { el.focus(); el.style.outline = "2px solid var(--accent)"; } $("eCnt").textContent = x.focus ? "Type a " + (x.focus === "ec" ? "computer" : "user") + " name here, then press Run." : ""; } };
+    box.querySelectorAll("[data-qrun]").forEach((b) => b.onclick = () => pick(b.dataset.qrun, true));
+    box.querySelectorAll("[data-qload]").forEach((b) => b.onclick = () => pick(b.dataset.qload, false));
+  };
+  draw();
+}
+
+async function pgStart(box) {
+  const step = (n, t, d, link) => `<div class="chk" style="align-items:flex-start"><div class="c ok" style="width:28px;height:28px;border-radius:50%;background:var(--accent-bg);color:var(--accent);display:grid;place-items:center;font-weight:700;flex:none">${n}</div><div><b>${t}</b><div class="muted">${d}</div>${link ? `<a style="color:var(--accent);cursor:pointer" onclick="location.hash='${link[0]}'">${link[1]} &rarr;</a>` : ""}</div></div>`;
+  box.innerHTML = mhead("start", "Getting started", "Five steps from a log file to an investigated incident.") + `<div class="panel">
+    ${step(1, "Load your data", "Upload a login log (nine columns, no header). Sentinel Graph cleans it, builds the graph and runs the detection.", ["logs", "Open Data collection"])}
+    ${step(2, "Read the overview", "See the number of logins, alerts and incidents, and how the incidents are split by status.", ["dashboard", "Open Overview"])}
+    ${step(3, "Open the highest-risk incident", "The incident page explains why it was flagged, in order, with the raw logins behind it.", ["incidents", "Open Incidents"])}
+    ${step(4, "Explore the connections", "See which users and computers are linked, and which links carry failed logins.", ["graph", "Open Graph investigation"])}
+    ${step(5, "Hunt, triage and report", "Ask your own questions with Hunting, set each incident's status, then export the Excel report.", ["hunting", "Open Hunting"])}</div>
+    <div class="panel" style="margin-top:12px"><h2>How the score works</h2><p class="muted" style="margin:0">Four rules look for known attack patterns. Each rule that fires adds points. The Isolation Forest adds 10 more as a supporting signal only when a rule already fired. The total is capped at 100: Low 0-24, Medium 25-44, High 45 and above.</p></div>`;
+}
+
+async function pgRules(box) {
+  const ov = state.ov, st = await api("/stats");
+  box.innerHTML = mhead("rules", "Analytics", "The detection rules, their settings and how often each one fired.") +
+    `<div class="panel" style="margin-bottom:12px"><h2>Detection rules</h2><table class="t"><tr><th>Rule</th><th>Setting</th><th>MITRE</th><th>Incidents</th><th>Status</th></tr>${(ov.rules || []).map((r) => `<tr><td><b>${esc(r.title)}</b></td><td class="muted">${esc(r.threshold)}</td><td>${r.rule === "failed_login_burst" ? "T1110" : r.rule === "lateral_movement" ? "T1021" : "T1078"}</td><td><b>${r.alerts}</b></td><td><span class="tag ${r.alerts ? "g" : "b"}">${r.alerts ? "Fired" : "Quiet"}</span></td></tr>`).join("")}</table></div>
+    <div class="two"><div class="panel"><h2>Machine learning: Isolation Forest</h2>
+      <div class="stepline"><span>Unit</span><b>one user in a 30-minute window</b></div><div class="stepline"><span>Features</span><b>logins, failures, failure ratio, computers, night, relative activity</b></div>
+      <div class="stepline"><span>Flags</span><b>the 1% most unusual windows</b></div><div class="stepline"><span>Effect on the score</span><b>+10, only when a rule also fired</b></div><div class="stepline"><span>Incidents with an ML signal</span><b>${st.by_rule.ml_anomaly || 0}</b></div></div>
+      <div class="panel"><h2>Risk levels</h2><div class="stepline"><span><span class="pill High">High</span></span><b>45 and above (${st.by_level.High})</b></div><div class="stepline"><span><span class="pill Medium">Medium</span></span><b>25 to 44 (${st.by_level.Medium})</b></div><div class="stepline"><span><span class="pill Low">Low</span></span><b>0 to 24 (${st.by_level.Low})</b></div>
+        <div class="foot">Alerts on the same user or computer within 6 hours are merged into one incident. The score adds the points of the different rules that fired, capped at 100.</div></div></div>`;
+}
+
+async function pgPlaybooks(box) {
+  const pb = await api("/playbooks"), st = await api("/stats");
+  box.innerHTML = mhead("playbooks", "Playbooks", "What to do when each rule fires. These steps also appear on every incident page.") +
+    pb.map((p) => `<div class="panel" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:10px"><h2 style="margin:0">${esc(p.title)}</h2><span class="muted">${st.by_rule[p.rule] || 0} incident${(st.by_rule[p.rule] || 0) === 1 ? "" : "s"}</span></div>
+      <div class="row2" style="margin:6px 0"><a class="tag b" style="text-decoration:none" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.mitre_id)} ${esc(p.mitre_name)}</a><span class="muted">${esc(p.tactic)}</span></div><div class="note" style="background:var(--panel2)">${esc(p.action)}</div></div>`).join("");
+}
+
+const WL_DEFAULT = { "Suspicious users": [], "Privileged users": [] };
+function wlGet() { try { const v = JSON.parse(store("watchlists") || "null"); return v && typeof v === "object" ? v : JSON.parse(JSON.stringify(WL_DEFAULT)); } catch (e) { return JSON.parse(JSON.stringify(WL_DEFAULT)); } }
+function wlSet(v) { store("watchlists", JSON.stringify(v)); }
+function wlOf(user) { const w = wlGet(); return Object.keys(w).filter((k) => w[k].includes(user)); }
+async function pgWatchlists(box) {
+  const draw = () => {
+    const w = wlGet(), inc = {};
+    state.all.filter((i) => i.entity_type === "user").forEach((i) => { if (!inc[i.entity] || i.score > inc[i.entity].score) inc[i.entity] = i; });
+    const alerts = [...new Set(Object.values(w).flat())].filter((u) => inc[u]).length;
+    box.innerHTML = mhead("watchlists", "Watchlists", "Lists of users you want to keep an eye on, such as privileged accounts or ones you find suspicious. They are saved in this browser.") +
+      `<div class="panel" style="margin-bottom:12px"><div class="row2" style="margin:0"><input class="sel" id="wlUser" placeholder="User, like U12@DOM1" style="min-width:220px"><select class="sel" id="wlList">${Object.keys(w).map((k) => `<option>${esc(k)}</option>`).join("")}</select><button class="btn small" id="wlAdd">Add to list</button>
+        <button class="btn small" id="wlHigh">Add all High-risk users to Suspicious</button><input class="sel" id="wlNew" placeholder="New list name" style="min-width:150px"><button class="btn small" id="wlMk">Create list</button></div>
+        <div id="wlMsg" class="muted" style="margin-top:8px">${alerts ? `<b style="color:var(--high)">${alerts}</b> watched user${alerts === 1 ? " has" : "s have"} an incident right now.` : "None of the watched users has an incident right now."}</div></div>` +
+      Object.entries(w).map(([name, users]) => `<div class="panel" style="margin-bottom:12px"><h2>${esc(name)} <span class="sub">${users.length} user${users.length === 1 ? "" : "s"}</span> <a class="sub" style="color:var(--muted);cursor:pointer;float:right" data-dl="${esc(name)}">Delete list</a></h2>
+        ${users.length ? `<table class="t"><tr><th>User</th><th>Current risk</th><th>Incident</th><th></th></tr>${users.map((u) => { const i = inc[u]; return `<tr><td class="mono"><b>${esc(u)}</b></td><td>${i ? `<b style="color:${LV[i.level]}">${i.score}</b> <span class="pill ${i.level}">${i.level}</span>` : '<span class="muted">no incident</span>'}</td><td>${i ? `<a style="color:var(--accent);cursor:pointer" onclick="openIncident('${esc(i.id)}')">Open</a>` : ""}</td><td><a style="color:var(--accent);cursor:pointer" data-rm="${esc(name)}|${esc(u)}">Remove</a></td></tr>`; }).join("")}</table>` : '<div class="empty">Empty. Add users above, or use the Watch link on the User analytics page.</div>'}</div>`).join("");
+    $("wlAdd").onclick = () => { const u = $("wlUser").value.trim(); if (!u) return; const x = wlGet(), l = $("wlList").value; if (!x[l].includes(u)) x[l].push(u); wlSet(x); draw(); };
+    $("wlHigh").onclick = () => { const x = wlGet(); x["Suspicious users"] = x["Suspicious users"] || []; state.all.filter((i) => i.entity_type === "user" && i.level === "High").forEach((i) => { if (!x["Suspicious users"].includes(i.entity)) x["Suspicious users"].push(i.entity); }); wlSet(x); draw(); };
+    $("wlMk").onclick = () => { const n = $("wlNew").value.trim(); if (!n) return; const x = wlGet(); if (!x[n]) x[n] = []; wlSet(x); draw(); };
+    box.querySelectorAll("[data-rm]").forEach((a) => a.onclick = () => { const [n, u] = a.dataset.rm.split("|"), x = wlGet(); x[n] = x[n].filter((v) => v !== u); wlSet(x); draw(); });
+    box.querySelectorAll("[data-dl]").forEach((a) => a.onclick = () => { const x = wlGet(); delete x[a.dataset.dl]; wlSet(x); draw(); });
+  };
+  draw();
+}
+const COVERAGE = [
+  { id: "T1110", name: "Brute Force", rule: "Failed-login burst", level: "Partial", gap: "Sees many failures by one account. A slow password spray across many accounts can stay under the threshold." },
+  { id: "T1078", name: "Valid Accounts", rule: "Shared device, Off-hours", level: "Partial", gap: "Flags unusual use of an account, not proof of misuse. Needs normal behaviour to be learned from enough days." },
+  { id: "T1021", name: "Remote Services", rule: "Lateral movement", level: "Partial", gap: "Counts computers reached quickly (8 or more). A careful attacker moving slowly is not caught." },
+];
+const MITRE_MATRIX = [
+  ["Initial Access", [["T1190", "Exploit Public-Facing Application"], ["T1566", "Phishing"], ["T1078", "Valid Accounts"], ["T1133", "External Remote Services"], ["T1091", "Replication Through Removable Media"]]],
+  ["Execution", [["T1059", "Command and Scripting Interpreter"], ["T1047", "Windows Management Instrumentation"], ["T1053", "Scheduled Task/Job"], ["T1204", "User Execution"]]],
+  ["Persistence", [["T1098", "Account Manipulation"], ["T1136", "Create Account"], ["T1078", "Valid Accounts"], ["T1547", "Boot or Logon Autostart Execution"]]],
+  ["Privilege Escalation", [["T1078", "Valid Accounts"], ["T1068", "Exploitation for Privilege Escalation"], ["T1134", "Access Token Manipulation"], ["T1548", "Abuse Elevation Control Mechanism"]]],
+  ["Defense Evasion", [["T1078", "Valid Accounts"], ["T1070", "Indicator Removal"], ["T1562", "Impair Defenses"], ["T1550", "Use Alternate Authentication Material"]]],
+  ["Credential Access", [["T1110", "Brute Force"], ["T1003", "OS Credential Dumping"], ["T1558", "Steal or Forge Kerberos Tickets"], ["T1555", "Credentials from Password Stores"], ["T1556", "Modify Authentication Process"]]],
+  ["Discovery", [["T1087", "Account Discovery"], ["T1018", "Remote System Discovery"], ["T1083", "File and Directory Discovery"], ["T1046", "Network Service Discovery"]]],
+  ["Lateral Movement", [["T1021", "Remote Services"], ["T1550", "Use Alternate Authentication Material"], ["T1563", "Remote Service Session Hijacking"], ["T1570", "Lateral Tool Transfer"], ["T1210", "Exploitation of Remote Services"]]],
+];
+async function pgMitre(box) {
+  const list = vis(), by = {};
+  list.forEach((i) => i.mitre.forEach((m) => (by[m] = by[m] || []).push(i)));
+  const covered = Object.keys(by), shown = new Set(MITRE_MATRIX.flatMap((t) => t[1].map((x) => x[0]))), extra = covered.filter((c) => !shown.has(c));
+  const nTech = covered.length, nInc = new Set(list.filter((i) => i.mitre.length).map((i) => i.id)).size;
+  box.innerHTML = mhead("mitre", "MITRE ATT&CK", "Attacker techniques, grouped by tactic. Blue boxes are techniques your detections matched; the number is how many incidents. Click one to see them.") +
+    `<div class="panel" style="margin-bottom:12px"><div class="row2" style="margin:0"><b>${nTech}</b> technique${nTech === 1 ? "" : "s"} matched &middot; <b>${nInc}</b> incident${nInc === 1 ? "" : "s"} <span class="muted">${state.rangeIds ? "(in the selected time range)" : "(all data)"}</span>
+      <label style="margin-left:auto"><input type="checkbox" id="mxOnly"> Show only matched techniques</label></div></div>
+     <div class="panel" style="margin-bottom:12px"><div class="mx" id="mx"></div>
+      <div class="foot">Selected techniques for the tactics this project works with, not the full matrix. The complete list is at <a style="color:var(--accent)" href="https://attack.mitre.org/matrices/enterprise/" target="_blank" rel="noopener">attack.mitre.org</a>.</div></div>
+     <div class="panel" id="mxDetail" style="margin-bottom:12px"><div class="empty">Select a blue technique to list its incidents.</div></div>
+     <div class="panel"><h2>Detection coverage <span class="sub">which techniques each rule watches, and how well</span></h2>
+      <table class="t"><tr><th>Technique</th><th>Rule</th><th>Function</th><th>Coverage</th><th>Timing</th><th>What it misses</th></tr>${COVERAGE.map((r) => `<tr><td class="mono"><b>${r.id}</b> ${esc(r.name)}</td><td>${esc(r.rule)}</td><td>Detect</td><td><b>${r.level}</b></td><td>Periodic (runs on a loaded file)</td><td class="muted">${esc(r.gap)}</td></tr>`).join("")}</table>
+      <div class="foot">Scored the way MITRE's Security Stack Mappings do: function (protect, detect or respond), coverage (minimal, partial or significant) and timing. The coverage levels are my own assessment of these four rules, not a measured result. Sentinel Graph only detects: it does not block or respond.</div>
+      <div class="row2"><button class="btn small" id="mxNav">Export ATT&amp;CK Navigator layer</button><span class="muted">Open the downloaded file at <a style="color:var(--accent)" href="https://mitre-attack.github.io/attack-navigator/" target="_blank" rel="noopener">mitre-attack.github.io/attack-navigator</a> with "Open Existing Layer", then "Upload from local".</span></div></div>`;
+  $("mxNav").onclick = () => {
+    const layer = { name: "Sentinel Graph detections", versions: { attack: "15", navigator: "5.1.0", layer: "4.5" }, domain: "enterprise-attack",
+      description: "Techniques matched by Sentinel Graph rules. Score = number of incidents.", gradient: { colors: ["#cfe8ff", "#1f7ae0"], minValue: 0, maxValue: Math.max(1, ...Object.values(by).map((x) => x.length)) },
+      techniques: Object.entries(by).map(([id, inc]) => ({ techniqueID: id, score: inc.length, comment: inc.length + " incident" + (inc.length === 1 ? "" : "s") })) };
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(layer, null, 2)], { type: "application/json" })); a.download = "sentinel_graph_navigator_layer.json"; a.click();
+  };
+  const draw = () => {
+    const only = $("mxOnly").checked;
+    $("mx").innerHTML = MITRE_MATRIX.map(([tac, techs]) => { const rows = techs.filter((t) => !only || by[t[0]]);
+      return `<div><div class="tac">${esc(tac)}<small>${techs.filter((t) => by[t[0]]).length} of ${techs.length} matched</small></div>${rows.map(([id, name]) => `<button class="tq${by[id] ? " hit" : ""}" data-t="${id}" title="${id}"><span class="c">${by[id] ? by[id].length : 0}</span><span>${esc(name)}</span></button>`).join("") || '<div class="muted" style="font-size:12px">none</div>'}</div>`; }).join("");
+    $("mx").querySelectorAll(".tq.hit").forEach((b) => b.onclick = () => pick(b.dataset.t));
+  };
+  const pick = (id) => {
+    document.querySelectorAll("#mx .tq").forEach((b) => b.classList.toggle("sel", b.dataset.t === id));
+    const name = (MITRE_MATRIX.flatMap((t) => t[1]).find((x) => x[0] === id) || [id, id])[1], inc = by[id] || [];
+    $("mxDetail").innerHTML = `<h2>${esc(id)} ${esc(name)} <span class="sub">${inc.length} incident${inc.length === 1 ? "" : "s"}</span> <a class="sub" style="color:var(--accent);float:right" href="https://attack.mitre.org/techniques/${id}/" target="_blank" rel="noopener">Read on attack.mitre.org</a></h2>
+      <table class="t"><tr><th>Entity</th><th>Level</th><th>Score</th><th>Rules</th><th>When</th><th></th></tr>${inc.map((i) => `<tr><td class="mono"><b>${esc(i.entity)}</b></td><td><span class="pill ${i.level}">${i.level}</span></td><td><b>${i.score}</b></td><td>${i.rules.map((r) => `<span class="tag b">${esc(RULE_NAME[r] || r)}</span> `).join("")}</td><td class="muted">${esc(i.when)}</td><td><a style="color:var(--accent);cursor:pointer" onclick="openIncident('${esc(i.id)}')">Open</a></td></tr>`).join("")}</table>`;
+  };
+  $("mxOnly").onchange = draw; draw();
+  if (extra.length) $("mxDetail").insertAdjacentHTML("beforeend", `<div class="muted" style="margin-top:8px">Also matched, not drawn above: ${extra.map(esc).join(", ")}</div>`);
+}
+const NB_DEFAULT = [
+  { type: "note", text: "Investigating failed logins\nStart with who failed the most, then look at the computers those users reached." },
+  { type: "hunt", kind: "failed", threshold: 20 },
+  { type: "note", text: "Pick one user from the table above and search their events below." },
+  { type: "events", user: "", computer: "", result: "Fail" },
+];
+function nbGet() { try { const v = JSON.parse(store("notebook") || "null"); return Array.isArray(v) && v.length ? v : JSON.parse(JSON.stringify(NB_DEFAULT)); } catch (e) { return JSON.parse(JSON.stringify(NB_DEFAULT)); } }
+async function pgNotebooks(box) {
+  let cells = nbGet(); const outs = {};
+  const save = () => store("notebook", JSON.stringify(cells));
+  const runCell = async (i) => {
+    const c = cells[i], o = $("out" + i); if (!o || c.type === "note") return;
+    o.hidden = false; o.innerHTML = '<span class="muted">Running...</span>';
+    try {
+      if (c.type === "hunt") {
+        const d = await api("/hunt?kind=" + c.kind + (c.threshold ? "&threshold=" + c.threshold : ""));
+        outs[i] = { head: ["Entity", d.unit, "First seen", "Last seen"], rows: d.rows.slice(0, 50).map((r) => [r.entity, r.count, r.first, r.last]), note: `${d.title}: ${fmt(d.total)} found${d.total > d.rows.length ? ", showing " + d.rows.length : ""}` };
+      } else {
+        const d = await api(`/events?user=${encodeURIComponent(c.user || "")}&computer=${encodeURIComponent(c.computer || "")}&result=${c.result || ""}&limit=50`);
+        outs[i] = { head: ["Time", "User", "From", "To", "Result"], rows: d.rows.map((r) => [r.clock, r.user, r.from, r.to, r.result]), note: `${fmt(d.total)} matching events, showing ${d.shown}` };
+      }
+      const r = outs[i];
+      o.innerHTML = `<div class="muted" style="margin-bottom:6px">${esc(r.note)}</div>` + (r.rows.length ? `<table class="t"><tr>${r.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>${r.rows.map((x) => `<tr>${x.map((v, j) => `<td class="${j === 0 ? "mono" : ""}">${esc(String(v))}</td>`).join("")}</tr>`).join("")}</table>` : '<div class="empty">No rows.</div>');
+    } catch (e) { o.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  };
+  const draw = () => {
+    box.innerHTML = mhead("notebooks", "Notebooks", "A working page for an investigation: write notes, run questions against the data, and keep them together. Saved in this browser.",
+      '<span style="display:flex;gap:8px"><button class="btn small" id="nbRun">Run all</button><button class="btn small" id="nbMd">Export as Markdown</button><button class="btn small" id="nbNew">New notebook</button></span>') +
+      cells.map((c, i) => `<div class="cell ${c.type}"><div class="ch"><b>${c.type === "note" ? "Note" : c.type === "hunt" ? "Hunting query" : "Event search"}</b><span style="margin-left:auto"></span>
+        ${c.type !== "note" ? `<a style="color:var(--accent);cursor:pointer" data-run="${i}">Run</a>` : ""}<a style="cursor:pointer" data-up="${i}">Up</a><a style="cursor:pointer" data-dn="${i}">Down</a><a style="cursor:pointer;color:var(--high)" data-del="${i}">Delete</a></div>
+        <div class="cb">${c.type === "note" ? `<textarea data-note="${i}" placeholder="Write a note...">${esc(c.text || "")}</textarea>` :
+          c.type === "hunt" ? `<div class="row2" style="margin:0"><select class="sel" data-kind="${i}">${[["failed", "Users with many failed logins"], ["computers", "Users reaching many computers in one day"], ["night", "Users with night-time logins"], ["shared", "Computers used by many different users"]].map(([k, l]) => `<option value="${k}"${c.kind === k ? " selected" : ""}>${l}</option>`).join("")}</select>
+            <label>at least <input class="sel" type="number" min="1" style="width:80px" value="${c.threshold || ""}" data-th="${i}"></label></div>` :
+          `<div class="row2" style="margin:0"><input class="sel" placeholder="User" value="${esc(c.user || "")}" data-f="user:${i}" style="width:170px"><input class="sel" placeholder="Computer" value="${esc(c.computer || "")}" data-f="computer:${i}" style="width:150px"><select class="sel" data-f="result:${i}"><option value="">Any result</option><option value="Fail"${c.result === "Fail" ? " selected" : ""}>Fail</option><option value="Success"${c.result === "Success" ? " selected" : ""}>Success</option></select></div>`}</div>
+        ${c.type !== "note" ? `<div class="out" id="out${i}" hidden></div>` : ""}</div>`).join("") +
+      `<div class="row2"><button class="btn small" id="addNote">+ Note</button><button class="btn small" id="addHunt">+ Hunting query</button><button class="btn small" id="addEv">+ Event search</button></div>`;
+    box.querySelectorAll("[data-run]").forEach((a) => a.onclick = () => runCell(+a.dataset.run));
+    box.querySelectorAll("[data-del]").forEach((a) => a.onclick = () => { cells.splice(+a.dataset.del, 1); save(); draw(); });
+    box.querySelectorAll("[data-up]").forEach((a) => a.onclick = () => { const i = +a.dataset.up; if (i > 0) { [cells[i - 1], cells[i]] = [cells[i], cells[i - 1]]; save(); draw(); } });
+    box.querySelectorAll("[data-dn]").forEach((a) => a.onclick = () => { const i = +a.dataset.dn; if (i < cells.length - 1) { [cells[i + 1], cells[i]] = [cells[i], cells[i + 1]]; save(); draw(); } });
+    box.querySelectorAll("[data-note]").forEach((t) => t.oninput = () => { cells[+t.dataset.note].text = t.value; save(); });
+    box.querySelectorAll("[data-kind]").forEach((t) => t.onchange = () => { cells[+t.dataset.kind].kind = t.value; cells[+t.dataset.kind].threshold = ""; save(); draw(); });
+    box.querySelectorAll("[data-th]").forEach((t) => t.oninput = () => { cells[+t.dataset.th].threshold = +t.value || ""; save(); });
+    box.querySelectorAll("[data-f]").forEach((t) => t.oninput = t.onchange = () => { const [k, i] = t.dataset.f.split(":"); cells[+i][k] = t.value; save(); });
+    $("addNote").onclick = () => { cells.push({ type: "note", text: "" }); save(); draw(); };
+    $("addHunt").onclick = () => { cells.push({ type: "hunt", kind: "failed", threshold: "" }); save(); draw(); };
+    $("addEv").onclick = () => { cells.push({ type: "events", user: "", computer: "", result: "" }); save(); draw(); };
+    $("nbRun").onclick = async () => { for (let i = 0; i < cells.length; i++) await runCell(i); };
+    $("nbNew").onclick = () => { if (confirm("Start a new notebook? The current one will be cleared.")) { cells = [{ type: "note", text: "" }]; save(); draw(); } };
+    $("nbMd").onclick = () => {
+      const md = ["# Investigation notebook", ""].concat(cells.map((c, i) => c.type === "note" ? (c.text || "") + "\n" : `**${c.type === "hunt" ? "Hunting query: " + c.kind + " >= " + (c.threshold || "default") : "Event search: user=" + (c.user || "any") + ", computer=" + (c.computer || "any") + ", result=" + (c.result || "any")}**\n` + (outs[i] ? "\n" + outs[i].note + "\n\n| " + outs[i].head.join(" | ") + " |\n| " + outs[i].head.map(() => "---").join(" | ") + " |\n" + outs[i].rows.map((r) => "| " + r.join(" | ") + " |").join("\n") + "\n" : "(not run)\n"))).join("\n");
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([md], { type: "text/markdown" })); a.download = "notebook.md"; a.click();
+    };
+  };
+  draw();
+}
+async function pgCommunity(box) {
+  const L = [["MITRE ATT&CK", "https://attack.mitre.org/", "The knowledge base every incident here is mapped to."], ["LANL cyber1 authentication data", "https://csr.lanl.gov/data/cyber1/", "The public data set this project is built around."],
+    ["scikit-learn: Isolation Forest", "https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html", "The model used as a supporting signal."], ["Cytoscape.js", "https://js.cytoscape.org/", "The library that draws the graphs."], ["FastAPI", "https://fastapi.tiangolo.com/", "The framework behind the API."], ["Neo4j", "https://neo4j.com/docs/", "The graph database used for the connections."]];
+  box.innerHTML = mhead("community", "Community", "References for the ideas and tools behind Sentinel Graph.") + `<div class="panel">${L.map((l) => `<div class="stepline" style="padding:10px 0"><span><a style="color:var(--accent)" href="${l[1]}" target="_blank" rel="noopener"><b>${esc(l[0])}</b></a><div class="muted">${esc(l[2])}</div></span></div>`).join("")}</div>`;
+}
+
+async function pgWorkspace(box) {
+  const w = await api("/workspace");
+  box.innerHTML = mhead("workspace", "Workspace", "What is loaded right now and the limits it runs with.") + `<div class="two"><div class="panel"><h2>Loaded data</h2>
+    ${[["Dataset", w.dataset], ["Login events", fmt(w.login_events)], ["Users", fmt(w.users)], ["Computers", fmt(w.computers)], ["Days of data", w.days], ["Incidents", fmt(w.incidents)], ["Uploads so far", w.uploads]].map((r) => `<div class="stepline"><span>${r[0]}</span><b>${esc(String(r[1]))}</b></div>`).join("")}
+    <div class="row2"><button class="btn small" onclick="location.hash='logs'">Load other data</button></div></div>
+    <div class="panel"><h2>Settings</h2><div class="stepline"><span>Largest upload</span><b>${w.max_upload_mb} MB</b></div>${w.rules.map((r) => `<div class="stepline"><span>${esc(r.title)}</span><b>${esc(r.threshold)}</b></div>`).join("")}
+      <div class="foot">Rule settings are constants at the top of each file in <code>backend/rule_*.py</code>.</div></div></div>`;
+}
+$("navq").addEventListener("input", (e) => { const v = e.target.value.trim().toLowerCase(); document.querySelectorAll("nav a").forEach((a) => (a.style.display = !v || a.textContent.toLowerCase().includes(v) ? "" : "none")); });
+window.addEventListener("hashchange", route);
+
+const BAD_LABELS = { bad_time: "Malformed timestamp", wrong_field_count: "Wrong number of columns", missing_value: "Missing value", bad_result: "Invalid result value" };
+let picked = null;
+function stepsRow(ok, running) {
+  const names = ["Upload", "Validate", "Build graph", "Detect", "Report"];
+  return names.map((n, i) => `${i ? `<div class="ln ${ok > i ? "done" : ""}"></div>` : ""}<div class="s"><div class="c ${ok > i ? "ok" : running === i ? "run" : ""}">${ok > i ? "&#10003;" : i + 1}</div><div>${n}<small>${ok > i ? "Done" : running === i ? "Running" : "Waiting"}</small></div></div>`).join("");
+}
+function ring(pct) {
+  const r = 38, c = 2 * Math.PI * r, f = c * Math.min(Math.max(pct, 0), 100) / 100;
+  return `<svg class="ring" viewBox="0 0 92 92"><circle cx="46" cy="46" r="${r}" fill="none" stroke="var(--grid)" stroke-width="9"/><circle cx="46" cy="46" r="${r}" fill="none" stroke="#2a9d4a" stroke-width="9" stroke-dasharray="${f} ${c}" transform="rotate(-90 46 46)"/><text x="46" y="51" text-anchor="middle" style="font-size:15px;font-weight:700;fill:var(--text)">${pct}%</text></svg>`;
+}
+async function loadLogsPage() {
+  let u;
+  try { u = await api("/uploads"); } catch (e) { $("vrep").innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  $("lsteps").innerHTML = stepsRow(u.report ? 5 : 0, -1);
+  const r = u.report;
+  if (r) {
+    const skipped = r.bad_rows || 0, reasons = Object.entries(r.bad_rows_by_reason || {});
+    $("vrep").innerHTML = `<h2>Validation report</h2><div style="display:flex;gap:16px;align-items:center">${ring(r.kept_percent)}<div><b>${esc(u.dataset)}</b><div class="muted">${skipped ? fmt(skipped) + " rows were skipped." : "No rows were skipped."} ${r.kept_percent >= 99 ? "Data quality is high." : "Check the skipped rows below."}</div></div></div>
+      <div class="vstat"><div><small>Rows received</small><b>${fmt(r.rows_read)}</b></div><div><small>Rows kept</small><b>${fmt(r.rows_kept)}</b></div>
+      <div><small>Duplicates removed</small><b>${fmt(r.duplicates_removed)}</b></div><div><small>Bad rows</small><b style="color:${skipped ? "var(--high)" : "inherit"}">${fmt(skipped)}</b></div></div>
+      ${reasons.length ? `<div class="muted" style="margin-bottom:4px">Why rows were skipped</div>${reasons.map(([k, v]) => `<div class="stepline"><span>${esc(BAD_LABELS[k] || k)}</span><b>${fmt(v)}</b></div>`).join("")}` : ""}
+      ${(u.notes || []).map((n) => `<div class="note" style="margin:8px 0;padding:8px 10px;border-left:3px solid ${n.level === "warning" ? "var(--high)" : "var(--accent)"};background:var(--panel2)"><b>${n.level === "warning" ? "Check this" : "Note"}:</b> ${esc(n.text)}</div>`).join("")}
+      ${skipped ? '<div class="row2"><a class="btn small" href="/dataset/bad-rows" style="text-decoration:none">Download bad rows</a></div>' : ""}`;
+  } else $("vrep").innerHTML = '<h2>Validation report</h2><div class="empty">No validation report for this data.</div>';
+  api("/automation").then((a) => {
+    $("autoBox").innerHTML = `<h2>Automatic runs <span class="pill ${a.enabled ? "ok" : "grey"}">${a.enabled ? "On" : "Off"}</span></h2>` + (a.enabled ?
+      `<div class="muted">Drop a log file into the inbox folder <code>${esc(a.folder)}</code> and it is checked and analysed on its own, no upload needed. The folder is checked every ${a.every_seconds} seconds. Files that work move to <code>done</code>, files that fail move to <code>failed</code> with the reason.</div>
+       <div class="stepline"><span>Last check</span><b>${esc(a.last_check || "not yet")}</b></div>
+       <div class="stepline"><span>Last automatic run</span><b>${a.last_run ? esc(a.last_run.file + " - " + (a.last_run.status === "ok" ? "loaded" : "failed") + " at " + a.last_run.when) : "none yet"}</b></div>
+       <div class="stepline"><span>Runs / failures since start</span><b>${a.runs} / ${a.failed}</b></div>` :
+      '<div class="muted">Switched off. Start the API with <code>SENTINEL_WATCH_SECONDS=30</code> (the Docker setup already does) to analyse files dropped into <code>data/inbox</code> automatically.</div>');
+  }).catch(() => ($("autoBox").innerHTML = ""));
+  const steps = u.steps || [];
+  $("plSub").textContent = steps.length ? "Latest job: " + u.dataset : "";
+  $("plog").innerHTML = steps.length ? steps.map((s) => `<div class="logrow"><div class="tm">${s.seconds}s</div><div><b>${esc(s.name)}</b><div class="muted">${esc(s.detail)}</div></div></div>`).join("")
+    : '<div class="empty">Upload a file to see the processing steps here.</div>';
+  const tagFor = { Loaded: "g", Warnings: "y", Failed: "r" };
+  const rows = u.history.length ? u.history : [];
+  $("recentUp").innerHTML = rows.length ? `<table class="t"><tr><th>File</th><th>Size</th><th>Rows kept</th><th>Incidents</th><th>Duration</th><th>Status</th><th>When</th></tr>${rows.map((h) =>
+    `<tr><td class="mono">${esc(h.file)}</td><td>${h.size_mb} MB</td><td>${fmt(h.rows)}</td><td>${fmt(h.incidents)}</td><td>${h.seconds}s</td><td><span class="tag ${tagFor[h.status] || "b"}" ${h.error ? `title="${esc(h.error)}"` : ""}>${esc(h.status)}</span>${h.error ? `<div class="muted" style="font-size:12px;max-width:340px">${esc(h.error)}</div>` : ""}</td><td class="muted">${esc(h.when)}</td></tr>`).join("")}</table>`
+    : '<div class="empty">No uploads yet.</div>';
+}
+function pickFile(f) {
+  picked = f; $("go").disabled = !f;
+  $("dropHint").textContent = f ? `${f.name} (${(f.size / 1048576).toFixed(1)} MB)` : ".csv, .txt or .gz, up to 200 MB";
+  $("upMsg").innerHTML = "";
+}
+async function uploadPicked() {
+  const f = picked, msg = $("upMsg"), mb = f.size / 1048576;
+  if (!/\.(csv|txt)(\.gz)?$/i.test(f.name)) { msg.innerHTML = '<span class="err">Please choose a .csv, .txt or .gz file.</span>'; return; }
+  if (mb > 200) { msg.innerHTML = `<span class="err">This file is ${mb.toFixed(0)} MB. The limit is 200 MB: upload a smaller sample.</span>`; return; }
+  $("go").disabled = true; $("lsteps").innerHTML = stepsRow(1, 1);
+  msg.innerHTML = `<span class="spin"></span>Uploading and processing <b>${esc(f.name)}</b>. This can take a minute for large files...`;
+  try {
+    const r = await fetch(`/upload?filename=${encodeURIComponent(f.name)}&ml=${$("mode").value === "1"}`, { method: "POST", body: f });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.detail || r.status + " " + r.statusText);
+    pickFile(null); await loadAll(); await loadLogsPage();
+    $("upMsg").innerHTML = `<b>Done:</b> ${fmt(j.incidents)} incidents (High ${j.levels.High}, Medium ${j.levels.Medium}, Low ${j.levels.Low}). <a style="color:var(--accent);cursor:pointer" onclick="location.hash='dashboard'">View the dashboard</a>`;
+  } catch (e) { msg.innerHTML = `<div class="err"><b>Upload failed.</b> ${esc(e.message)}</div>`; $("go").disabled = false; await loadLogsPage(); }
+}
+(function () {
+  const drop = $("drop"), input = $("file");
+  drop.onclick = () => input.click();
+  drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") input.click(); };
+  input.onchange = () => { if (input.files[0]) pickFile(input.files[0]); input.value = ""; };
+  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => { if (e.dataTransfer.files[0]) pickFile(e.dataTransfer.files[0]); });
+  $("go").onclick = uploadPicked;
+})();
+
+function setTheme(t) {
+  document.documentElement.dataset.theme = t; store("theme", t);
+  $("tLight").classList.toggle("on", t === "light"); $("tDark").classList.toggle("on", t === "dark");
+  if (page() === "graph") drawGraphPage();
+  if (state.ov) { renderTop(); if (state.inc) { $("trend").innerHTML = trendChart(state.ov.trend, state.inc); drawGraph(state.inc); } }
+}
+$("tLight").onclick = () => setTheme("light"); $("tDark").onclick = () => setTheme("dark");
+
+async function loadAll() {
+  const [ov, inc] = await Promise.all([api("/overview"), api("/incidents?limit=1000")]);
+  state.ov = ov; state.all = inc.incidents; state.inc = null;
+  renderTop(); renderLists();
+  if (state.all.length) await select(state.all[0].id);
+  else { $("why").innerHTML = '<div class="empty">No incidents found in this file.</div>'; $("logs").innerHTML = ""; $("side").innerHTML = ""; if (state.cy) { state.cy.destroy(); state.cy = null; } }
+}
+
+function applyMe(me) {
+  state.me = me;
+  const name = me.user || "User", ini = name.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "U";
+  $("whoName").textContent = name; $("whoAv").textContent = ini; $("whoAv").title = name;
+  $("whoRole").textContent = me.enabled ? "Researcher \u00b7 " + me.role.charAt(0).toUpperCase() + me.role.slice(1) : "Researcher";
+  $("signOut").hidden = !me.enabled;
+  document.body.classList.toggle("viewer", me.enabled && me.role === "viewer");
+}
+let booted = false;
+function showSignin(msg) {
+  $("signin").hidden = false; $("siErr").hidden = !msg; $("siErr").textContent = msg || "";
+  setTimeout(() => $("siUser").focus(), 50);
+}
+$("signOut").onclick = async () => { await fetch("/auth/logout", { method: "POST" }); location.reload(); };
+$("siForm").onsubmit = async (e) => {
+  e.preventDefault(); $("siGo").disabled = true; $("siErr").hidden = true;
+  try {
+    const r = await fetch("/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: $("siUser").value.trim(), password: $("siPass").value }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || "Could not sign in.");
+    $("siPass").value = ""; $("signin").hidden = true; applyMe(j); await start();
+  } catch (err) { $("siErr").textContent = err.message; $("siErr").hidden = false; }
+  $("siGo").disabled = false;
+};
+async function start() {
+  if (booted) { await loadAll(); route(); return; }
+  booted = true;
+  try { await loadAll(); route(); }
+  catch (e) {
+    $("banner").innerHTML = `<div class="panel err">${esc(e.message)}<br><span class="muted">Is the API running, and does outputs/incidents.json exist? (python backend/explain.py --csv ...)</span></div>`;
+    $("range").textContent = "API not reachable";
+  }
+}
+(async () => {
+  setTheme("light");
+  let me = { enabled: false, user: "Erika Binu", role: "admin" };
+  try { const r = await fetch("/auth/me"); if (r.ok) me = await r.json(); } catch (e) { /* API down: the dashboard shows its own message */ }
+  state.me = me;
+  if (me.enabled && !me.user) { showSignin(); return; }
+  applyMe(me); await start();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+# secrets: never commit
+.env
+*.pem
+*.key
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# data and outputs: large, regenerated, or private
+data/
+outputs/
+inbox/
+*.gz
+*.zip
+*.csv
+*.xlsx
+*.pdf
+!docs/*.pdf
+
+# editors and OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+index_backup.html
