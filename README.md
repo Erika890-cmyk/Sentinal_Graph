@@ -120,3 +120,7 @@ generate_logs.py   synthetic data with labelled attacks
 - Off-hours depends on the log's clock offset, which is unknown for the real LANL data.
 - Sign-in has two roles (admin, viewer) from environment settings; there is no user-management page, so run it locally or behind your own proxy.
 - Possible next steps: streaming ingestion, per-user adaptive thresholds, a React front end, analyst feedback to tune scores.
+
+Built By:
+
+Erika Binu
