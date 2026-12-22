@@ -6,7 +6,9 @@ Sentinel Graph reads authentication logs, finds suspicious login behaviour with 
 Built by **Erika Binu** (BCA, Semester VI) as a final-year project.
 
 <!-- Add a screenshot: docs/dashboard.png -->
-![Dashboard](docs/dashboard.png)
+<img width="1876" height="640" alt="image" src="https://github.com/user-attachments/assets/f73e0b82-8737-4257-9bd7-f94090150645" />
+<img width="1858" height="635" alt="image" src="https://github.com/user-attachments/assets/525e50f9-b8b2-4fb1-80d9-f97064e84958" />
+
 
 ## Try it in one command
 
@@ -44,7 +46,8 @@ Copy `.env.example` to `.env`, type a password for the `admin` and `viewer` acco
 
 ## Architecture
 
-![Architecture](docs/architecture.png)
+<img width="1568" height="350" alt="architecture" src="https://github.com/user-attachments/assets/32d3496e-3a63-4dc4-87b5-c4fc606617eb" />
+
 
 Logs are validated, scored by four rules plus an Isolation Forest, merged into incidents with a risk score and MITRE mapping, and shown in the dashboard. Neo4j holds the login graph and PostgreSQL feeds the Excel report. The one-command Docker image runs the pipeline and dashboard without Neo4j or PostgreSQL.
 
