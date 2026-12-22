@@ -3,7 +3,6 @@
 **Graph-based login threat detection with explainable alerts.**
 Sentinel Graph reads authentication logs, finds suspicious login behaviour with four transparent rules plus an Isolation Forest, scores every incident out of 100, explains *why* in plain English, and maps it to MITRE ATT&CK.
 
-Built by **Erika Binu** (BCA, Semester VI) as a final-year project.
 
 <!-- Add a screenshot: docs/dashboard.png -->
 <img width="1876" height="640" alt="image" src="https://github.com/user-attachments/assets/f73e0b82-8737-4257-9bd7-f94090150645" />
@@ -118,3 +117,7 @@ generate_logs.py   synthetic data with labelled attacks
 - Off-hours depends on the log's clock offset, which is unknown for the real LANL data.
 - No sign-in or roles yet; run it locally.
 - Possible next steps: streaming ingestion, per-user adaptive thresholds, a React front end, analyst feedback to tune scores.
+
+Built By:
+
+Erika Binu
