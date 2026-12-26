@@ -5,9 +5,10 @@ Sentinel Graph reads authentication logs, finds suspicious login behaviour with 
 
 
 <!-- Add a screenshot: docs/dashboard.png -->
-<img width="1876" height="640" alt="image" src="https://github.com/user-attachments/assets/f73e0b82-8737-4257-9bd7-f94090150645" />
-<img width="1858" height="635" alt="image" src="https://github.com/user-attachments/assets/525e50f9-b8b2-4fb1-80d9-f97064e84958" />
-
+<img width="2160" height="1350" alt="overview" src="https://github.com/user-attachments/assets/e5001c22-ca3f-4122-892a-f40412fdb8c7" />
+<img width="2160" height="1350" alt="incidents" src="https://github.com/user-attachments/assets/b60ff5be-4627-4950-85f0-77c9b28d265c" />
+<img width="2160" height="1350" alt="hunting" src="https://github.com/user-attachments/assets/d649e5af-9890-4217-a0db-017afff25b66" />
+<img width="2160" height="1350" alt="mitre" src="https://github.com/user-attachments/assets/ff1de8ac-6fd5-4eec-aec5-7fab41e2fb45" />
 
 ## Try it in one command
 
@@ -45,7 +46,7 @@ Copy `.env.example` to `.env`, type a password for the `admin` and `viewer` acco
 
 ## Architecture
 
-<img width="1568" height="350" alt="architecture" src="https://github.com/user-attachments/assets/32d3496e-3a63-4dc4-87b5-c4fc606617eb" />
+![Uploading architecture.png…]()
 
 
 Logs are validated, scored by four rules plus an Isolation Forest, merged into incidents with a risk score and MITRE mapping, and shown in the dashboard. Neo4j holds the login graph and PostgreSQL feeds the Excel report. The one-command Docker image runs the pipeline and dashboard without Neo4j or PostgreSQL.
